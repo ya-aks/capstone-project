@@ -37,5 +37,5 @@ python -m pytest tests/ -v
 `requirements.in` and regenerate:
 
 ```bash
-uv pip compile requirements.in --python-version 3.11 -o requirements.txt
+uv pip compile requirements.in --universal --python-version 3.11 --index-strategy unsafe-best-match --emit-index-url -o requirements.txt
 ```

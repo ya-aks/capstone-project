@@ -1,5 +1,5 @@
 # Top-level dependencies. requirements.txt is the fully pinned lock generated from this file:
-#   uv pip compile requirements.in --python-version 3.11 -o requirements.txt
+#   uv pip compile requirements.in --universal --python-version 3.11 --index-strategy unsafe-best-match --emit-index-url -o requirements.txt
 # The pins shipped in Capstone_Pack/06_Configuration/requirements.txt do not resolve
 # (langchain-openai 0.0.7 needs openai>=1.10, chromadb 0.3.x needs pydantic 1, numpy 1.24 has no 3.12 wheels).
 
@@ -13,7 +13,9 @@ langchain-chroma>=0.1,<1
 langchain-huggingface>=0.1,<1
 langgraph>=0.2,<1
 
-# Vector database & embeddings
+# Vector database & embeddings (CPU-only torch: the CUDA build is ~3 GB and fills CI runner disks)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
 chromadb
 sentence-transformers
 
