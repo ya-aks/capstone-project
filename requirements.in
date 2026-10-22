@@ -1,0 +1,57 @@
+# Top-level dependencies. requirements.txt is the fully pinned lock generated from this file:
+#   uv pip compile requirements.in --python-version 3.11 -o requirements.txt
+# The pins shipped in Capstone_Pack/06_Configuration/requirements.txt do not resolve
+# (langchain-openai 0.0.7 needs openai>=1.10, chromadb 0.3.x needs pydantic 1, numpy 1.24 has no 3.12 wheels).
+
+# Orchestration (kept on the 0.x line the setup guide's examples are written against)
+langchain>=0.3,<1
+langchain-core>=0.3,<1
+langchain-community>=0.3,<1
+langchain-openai>=0.2,<1
+langchain-text-splitters>=0.3,<1
+langchain-chroma>=0.1,<1
+langchain-huggingface>=0.1,<1
+langgraph>=0.2,<1
+
+# Vector database & embeddings
+chromadb
+sentence-transformers
+
+# Data processing
+pandas
+numpy
+scikit-learn
+
+# Web framework
+fastapi
+uvicorn
+pydantic>=2
+python-multipart
+
+# LLM & API
+openai
+requests
+python-dotenv
+aiohttp
+
+# Monitoring & logging
+prometheus-client
+python-json-logger
+
+# Database
+SQLAlchemy
+
+# Testing & quality
+pytest
+pytest-asyncio
+pytest-cov
+flake8
+black
+
+# Development
+jupyter
+ipython
+
+# Utilities
+tqdm
+PyYAML

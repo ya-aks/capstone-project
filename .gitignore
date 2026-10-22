@@ -1,9 +1,22 @@
 .DS_Store
-node_modules/
-.env
-.env.*
 __pycache__/
 *.pyc
-.venv/
 dist/
 build/
+
+# Secrets: real values live only in .env
+.env
+.env.*
+!.env.example
+
+# Local environment and runtime output
+.venv/
+storage/
+evaluation/results/*
+!evaluation/results/.gitkeep
+
+# Tooling
+.pytest_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
