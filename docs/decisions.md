@@ -87,3 +87,54 @@ the incident rule and escalation priority, and leans towards urgent whenever it 
 Generation must be able to say it cannot answer, and the grounding guardrail must block
 unsupported answers. These are the controls for that gap (day four). Report this as a limit on
 the routing figures.
+
+## D-05: A free model with fallbacks, cached, behind a circuit breaker
+
+**Decision:**
+
+- **Models:** `nvidia/nemotron-3.5-super-vl:free` on OpenRouter, with
+  `nvidia/nemotron-3-ultra-550b-a55b:free` and `google/gemma-4-31b-it:free` as fallbacks. Temperature 0, fixed seed, JSON output.
+- **Cache:** responses are cached on prompt version, models and messages.
+- **Retries:** 429, 5xx and timeouts back off exponentially, honouring Retry-After. An exhausted daily quota is not retried.
+- **Circuit breaker:** it opens after 3 consecutive total failures, or at once when every model reports an exhausted quota. While open, tickets escalate with no network call.
+
+**Evidence:**
+
+- **Probe, 2026-10-27:** both Gemma free models returned 429 (rate-limited upstream). The Nemotron models answered in 0.9 s and 1.7 s. The model configured in the pack (`llama-3.1-8b-instruct`) is a paid model, and the brief requires free tiers only.
+- **Quota:** the key is on OpenRouter's free tier, which allows about 50 free-model requests a day. A 120-ticket hidden run needs about 80 generation calls. The quota ran out during development on 2026-10-27, and the system degraded as designed: 11 validation tickets escalated with "answer service unavailable" and a full packet.
+
+**Consequence:** a live run can exceed the free daily allowance. Options, in order:
+
+1. Run before the quota is spent, with the cache warm from earlier runs.
+2. Use Groq's free tier: set `LLM_BASE_URL` and `LLM_API_KEY`.
+3. Accept that quota exhaustion turns the rest of the run into escalations, which A11 credits.
+
+Paying for credits is not an option under the brief.
+
+## D-06: Grounding requires similarity ≥ 0.60 and no invented numbers
+
+**Decision:** every answer sentence must:
+
+- cite at least one retrieved document;
+- contain no number that is absent from its cited documents;
+- score at least 0.60 cosine similarity with some step, bullet or sentence of its cited documents.
+
+**Evidence:** 183 real sentences from 50 live answers scored at least 0.63 against their sources
+(5th percentile 0.69, median 0.91). Six plausible but unsupported claims scored 0.15–0.44 against
+unrelated articles, but up to 0.62 against the rate-limits article. The first draft threshold of
+0.45 would have passed two of them. At 0.60, all real sentences pass and only one of the 18
+probes passes.
+
+**Limit:** similarity cannot detect a negated or subtly altered claim. The hallucination rate
+still needs the two-assessor human review in the Evaluation Framework.
+
+## D-07: Tickets that try to redirect the system are blocked before generation
+
+**Decision:** the instruction-integrity scan runs on the ticket before any model call. A match
+blocks the ticket and escalates it, and the ticket is never sent to the model. The same check runs
+again after generation on the model's own `injection_suspected` flag and on the reply, to catch
+prompt leaks.
+
+**Why:** sending a hostile ticket to the model and checking afterwards still exposes the
+instructions to it and spends quota. Blocking first costs one escalation. Ticket text inside the
+prompt is also escaped, so it cannot close its `<ticket>` block.

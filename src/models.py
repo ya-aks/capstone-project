@@ -42,7 +42,13 @@ class Result(BaseModel):
     priority: Optional[str] = Field(None, description="P1-P3, the order a person should pick escalations up in")
     route_rule: Optional[str] = None
     sources: list[dict[str, Any]] = Field(default_factory=list)
-    draft: Optional[str] = None
+    reply: Optional[str] = Field(None, description="The message sent to the customer, only when auto_respond")
+    cited_doc_ids: list[str] = Field(default_factory=list)
+    generation_status: Optional[str] = None
+    model: Optional[str] = None
+    prompt_version: Optional[str] = None
+    cached: bool = False
+    escalation: Optional[dict[str, Any]] = Field(None, description="The packet a person receives")
     guardrails: dict[str, str] = Field(default_factory=dict)
     error: Optional[str] = None
     latency_ms: float = 0.0

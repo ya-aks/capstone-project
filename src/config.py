@@ -35,5 +35,22 @@ ROUTE_INCIDENT_URGENCY = float(os.getenv("ROUTE_INCIDENT_URGENCY", "0.30"))
 # Creating this file stops all automatic answers on the next ticket, with no restart or deploy.
 KILL_SWITCH_PATH = _path("KILL_SWITCH_PATH", "storage/AUTO_RESPOND_DISABLED")
 
+# Model provider. Any OpenAI-compatible endpoint works: OpenRouter by default, or for Groq set
+# LLM_BASE_URL=https://api.groq.com/openai/v1 and LLM_API_KEY to a Groq key.
+LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://openrouter.ai/api/v1")
+LLM_API_KEY = os.getenv("LLM_API_KEY") or os.getenv("OPENROUTER_API_KEY", "")
+MODEL_NAME = os.getenv("MODEL_NAME", "nvidia/nemotron-3.5-super-vl:free")
+LLM_MODELS = [MODEL_NAME] + [m.strip() for m in os.getenv("MODEL_FALLBACKS", "").split(",") if m.strip()]
+LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "20"))
+LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "2"))
+LLM_MAX_BACKOFF_S = float(os.getenv("LLM_MAX_BACKOFF_S", "8"))
+LLM_BREAKER_THRESHOLD = int(os.getenv("LLM_BREAKER_THRESHOLD", "3"))
+LLM_BREAKER_COOLDOWN_S = float(os.getenv("LLM_BREAKER_COOLDOWN_S", "120"))
+LLM_CACHE_PATH = _path("LLM_CACHE_PATH", "storage/llm_cache.db")
+PROMPTS_DIR = ROOT / "prompts"
+
+# Grounding guardrail: minimum similarity between an answer sentence and its cited passage (D-06).
+GROUNDING_MIN_SIMILARITY = float(os.getenv("GROUNDING_MIN_SIMILARITY", "0.60"))
+
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./storage/decisions.db")
 DECISION_DB_PATH = _path("DECISION_DB_PATH", DATABASE_URL.removeprefix("sqlite:///"))

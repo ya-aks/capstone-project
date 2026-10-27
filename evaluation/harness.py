@@ -25,6 +25,7 @@ from tqdm import tqdm
 from evaluation.metrics import compute_metrics, render_markdown
 from src import config
 from src.ingest import load_tickets
+from src.llm import OfflineClient
 from src.logging_store import DecisionLog, summarise
 from src.models import Result, Ticket
 from src.pipeline import Pipeline
@@ -47,7 +48,7 @@ def run_one(pipeline: Pipeline, ticket: Ticket) -> Result:
 
 
 def run(input_path: str, output_dir: str, decision_log_path: str | Path | None = None,
-        pipeline: Pipeline | None = None) -> Path:
+        pipeline: Pipeline | None = None, no_llm: bool = False) -> Path:
     started_at = datetime.now(timezone.utc)
     run_id = started_at.strftime("%Y%m%dT%H%M%SZ")
     run_dir = Path(output_dir) / run_id
@@ -59,8 +60,10 @@ def run(input_path: str, output_dir: str, decision_log_path: str | Path | None =
 
     tickets = load_tickets(input_path)
     log = DecisionLog(decision_log_path or config.DECISION_DB_PATH, run_id=run_dir.name)
-    pipeline = pipeline or Pipeline(log)
+    pipeline = pipeline or Pipeline(log, llm=OfflineClient() if no_llm else None)
     pipeline.log = log
+    if no_llm:
+        pipeline.llm = OfflineClient()
     results = []
     with open(run_dir / "results.jsonl", "w", encoding="utf-8") as out:
         for ticket in tqdm(tickets, desc="tickets", unit="ticket"):
@@ -72,6 +75,8 @@ def run(input_path: str, output_dir: str, decision_log_path: str | Path | None =
     metrics = compute_metrics(tickets, results, log.counts())
     log.close()
     run_info = {"run_id": run_dir.name, "input": str(input_path), "decision_log": str(log.path),
+                "model_provider": "disabled (--no-llm)" if no_llm else config.LLM_BASE_URL,
+                "models": config.LLM_MODELS,
                 "started_at": started_at.isoformat(),
                 "duration_s": round((datetime.now(timezone.utc) - started_at).total_seconds(), 2)}
     (run_dir / "metrics.json").write_text(json.dumps({"run": run_info, **metrics}, indent=2), encoding="utf-8")
@@ -84,11 +89,13 @@ def main() -> None:
     parser.add_argument("--input", required=True, help="tickets file (JSON array, {'tickets': [...]}, or JSON Lines)")
     parser.add_argument("--output", required=True, help="directory to write the run folder into")
     parser.add_argument("--decision-log", help=f"SQLite file for the decision log (default {config.DECISION_DB_PATH})")
+    parser.add_argument("--no-llm", action="store_true",
+                        help="outage drill: never call the model provider, so every would-be answer escalates")
     args = parser.parse_args()
 
     if not Path(args.input).is_file():
         sys.exit(f"input file not found: {args.input}")
-    run_dir = run(args.input, args.output, args.decision_log)
+    run_dir = run(args.input, args.output, args.decision_log, no_llm=args.no_llm)
     print(f"run complete: {run_dir}")
     print((run_dir / "report.md").read_text(encoding="utf-8"))
 

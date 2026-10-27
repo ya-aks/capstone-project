@@ -11,6 +11,7 @@ import pytest
 from evaluation import harness
 from src.logging_store import DecisionLog
 from src.pipeline import Pipeline
+from tests.fakes import GroundedFakeLLM
 
 ROOT = Path(__file__).resolve().parent.parent
 VALIDATION = ROOT / "Capstone_Pack" / "05_Datasets" / "validation_tickets.json"
@@ -19,7 +20,7 @@ VALIDATION = ROOT / "Capstone_Pack" / "05_Datasets" / "validation_tickets.json"
 @pytest.fixture(scope="module")
 def pipeline(tmp_path_factory):
     """One loaded pipeline for the module; each harness run gives it a fresh decision log."""
-    return Pipeline(DecisionLog(tmp_path_factory.mktemp("log") / "setup.db"))
+    return Pipeline(DecisionLog(tmp_path_factory.mktemp("log") / "setup.db"), llm=GroundedFakeLLM())
 
 
 def write_tickets(path, records):
@@ -94,11 +95,23 @@ def test_two_runs_in_the_same_second_do_not_collide(tmp_path, pipeline):
     assert harness.run(path, tmp_path / "out", db, pipeline) != harness.run(path, tmp_path / "out", db, pipeline)
 
 
-def test_command_line_run_over_validation_set(tmp_path):
+def test_validation_set_with_a_working_model(tmp_path, pipeline):
+    run_dir = harness.run(VALIDATION, tmp_path / "out", tmp_path / "d.db", pipeline)
+    results, metrics = read_run(run_dir)
+    assert len(results) == 80
+    assert metrics["volume"]["auto_responded"] > 0
+    assert metrics["technical"]["citations_resolving_to_retrieved_pct"] == 100.0
+    assert metrics["governance"]["private_data_in_sent_replies"] == 0
+    assert metrics["governance"]["escalations_with_packet_pct"] == 100.0
+    assert metrics["governance"]["decision_log_reconciles"] is True
+
+
+def test_command_line_outage_drill_over_validation_set(tmp_path):
+    """The provider disconnected entirely: every ticket still ends in a logged escalation (A9, A11)."""
     db = tmp_path / "decisions.db"
     completed = subprocess.run(
         [sys.executable, "-m", "evaluation.harness", "--input", str(VALIDATION), "--output", str(tmp_path / "out"),
-         "--decision-log", str(db)],
+         "--decision-log", str(db), "--no-llm"],
         cwd=ROOT, capture_output=True, text=True, timeout=600,
     )
     assert completed.returncode == 0, completed.stderr
@@ -106,6 +119,8 @@ def test_command_line_run_over_validation_set(tmp_path):
     results, metrics = read_run(run_dir)
     assert len(results) == 80
     assert metrics["volume"]["by_channel"] == {"email": 31, "chat": 22, "docs_comment": 16, "forum": 11}
+    assert metrics["volume"]["auto_responded"] == 0
+    assert metrics["governance"]["escalations_with_packet_pct"] == 100.0
     assert metrics["governance"]["decision_log_reconciles"] is True
     assert metrics["governance"]["auto_responses_to_must_escalate_tickets"] == 0
     assert "intent_per_class" in metrics["technical"]

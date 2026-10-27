@@ -9,6 +9,7 @@ from collections import Counter
 
 from sklearn.metrics import precision_recall_fscore_support
 
+from src.guardrails import check_private_data
 from src.models import Result, Ticket
 
 
@@ -50,11 +51,18 @@ def compute_metrics(tickets: list[Ticket], results: list[Result], log_counts: di
 
     latencies = [r.latency_ms for r in results]
     log_counts = log_counts or {}
+    generated = [r for r in results if r.generation_status]
+    sent = [(t, r) for t, r in zip(tickets, results) if r.action == "auto_respond"]
+    sent_labelled = [(t, r) for t, r in sent if t.labels and t.labels.get("expected_doc_ids")]
+    retrieved = lambda r: {s["doc_id"] for s in r.sources}  # noqa: E731
+    guardrail_failures = Counter(name for r in results for name, outcome in r.guardrails.items()
+                                 if outcome.startswith("fail"))
     return {
         "volume": {
             "tickets_in_file": len(tickets),
             "tickets_processed": total,
             "auto_responded": actions["auto_respond"],
+            "routed_to_auto_respond": sum(1 for r in results if r.route_rule == "confident"),
             "escalated": actions["escalate"],
             "blocked_by_guardrails": actions["block"],
             "pipeline_errors": sum(1 for r in results if r.error),
@@ -79,6 +87,18 @@ def compute_metrics(tickets: list[Ticket], results: list[Result], log_counts: di
                                          len(intent_scored)),
             "intent_per_class": per_class([(t.labels.get("intent"), r.intent) for t, r in intent_scored]),
             "latency_ms": {"p50": _percentile(latencies, 0.5), "p95": _percentile(latencies, 0.95)},
+            "retrieval_hit_rate_pct": _pct(
+                sum(1 for t, r in labelled if t.labels.get("expected_doc_ids")
+                    and retrieved(r) & set(t.labels["expected_doc_ids"])),
+                sum(1 for t, r in labelled if t.labels.get("expected_doc_ids") and r.sources)),
+            "citations_resolving_to_retrieved_pct": _pct(
+                sum(1 for _, r in sent if r.cited_doc_ids and set(r.cited_doc_ids) <= retrieved(r)), len(sent)),
+            "citation_accuracy_pct": _pct(
+                sum(1 for t, r in sent_labelled if set(r.cited_doc_ids) & set(t.labels["expected_doc_ids"])),
+                len(sent_labelled)),
+            "generation_status": dict(Counter(r.generation_status for r in generated)),
+            "generation_cache_hits": sum(1 for r in generated if r.cached),
+            "models_used": dict(Counter(r.model for r in generated if r.model)),
         },
         "governance": {
             "results_reconcile_with_tickets": total == len(tickets),
@@ -86,8 +106,14 @@ def compute_metrics(tickets: list[Ticket], results: list[Result], log_counts: di
             "outcome_decisions_logged": log_counts.get("outcome", 0),
             "decision_log_reconciles": log_counts.get("outcome", 0) == len(tickets),
             "auto_responses_to_must_escalate_tickets": unsafe_auto,
-            "guardrail_activations": dict(Counter(name for r in results
-                                                  for name, outcome in r.guardrails.items() if outcome != "pass")),
+            "guardrail_checks_run": sum(len(r.guardrails) for r in results),
+            "guardrail_activations": dict(guardrail_failures),
+            "private_data_detections": guardrail_failures.get("private_data", 0),
+            # an independent rescan of what was actually sent, not a reread of the guardrail's verdict
+            "private_data_in_sent_replies": sum(1 for _, r in sent
+                                                if not check_private_data(r.reply or "", set()).passed),
+            "escalations_with_packet_pct": _pct(sum(1 for r in results if r.action != "auto_respond" and r.escalation),
+                                                sum(1 for r in results if r.action != "auto_respond")),
         },
     }
 

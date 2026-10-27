@@ -65,6 +65,21 @@ python -m evaluation.harness --input Capstone_Pack/05_Datasets/validation_ticket
 Every decision is written to the SQLite decision log at `storage/decisions.db` (override with
 `--decision-log`). Each ticket gets classification, routing and outcome records, all tagged with the run id.
 
+Answers are generated only for tickets routed to automatic answering. Each draft passes five
+guardrails before it can be sent: confidence floor, instruction integrity, private data, grounding,
+and commitments. Any failure blocks it, and every ticket that is not answered carries an escalation
+packet in `results.jsonl`. Model responses are cached in `storage/llm_cache.db`, so reruns do not
+spend the free daily allowance.
+
+Outage drill: run without ever calling the model provider. Every would-be answer escalates:
+
+```bash
+python -m evaluation.harness --input Capstone_Pack/05_Datasets/validation_tickets.json --output evaluation/results/ --no-llm
+```
+
+To use Groq's free tier instead of OpenRouter, set `LLM_BASE_URL=https://api.groq.com/openai/v1`,
+`LLM_API_KEY` and a Groq `MODEL_NAME` in `.env`.
+
 **Kill switch:** create `storage/AUTO_RESPOND_DISABLED`, or set `AUTO_RESPOND_ENABLED=false`, and every
 ticket escalates from the next one onwards. The file takes effect without a restart.
 
