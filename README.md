@@ -33,6 +33,20 @@ Print one normalised ticket per channel:
 python -m src.ingest --input Capstone_Pack/05_Datasets/validation_tickets.json
 ```
 
+Build the documentation index (built automatically on first use too; the first run downloads the
+~90 MB embedding model) and query it:
+
+```bash
+python -m src.retrieve --build
+python -m src.retrieve --query "my deployment keeps dying"
+```
+
+Rerun the chunking comparison behind decisions D-01 and D-02 in [docs/decisions.md](docs/decisions.md):
+
+```bash
+python -m evaluation.chunking_comparison --input Capstone_Pack/05_Datasets/development_tickets.json --output docs/chunking_comparison.md
+```
+
 Process a full tickets file unattended. Any file with the ticket schema works. Each run writes
 `results.jsonl`, `metrics.json` and `report.md` to its own timestamped folder under `--output`:
 
