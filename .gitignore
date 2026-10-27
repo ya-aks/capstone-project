@@ -12,8 +12,8 @@ build/
 # Local environment and runtime output
 .venv/
 storage/
-evaluation/results/*
-!evaluation/results/.gitkeep
+# run output is committed deliberately (the submission requires results); scratch runs go elsewhere
+evaluation/results/scratch/
 
 # Tooling
 .pytest_cache/

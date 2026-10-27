@@ -7,6 +7,7 @@ a path through the system decided something without recording it.
 
 import json
 import sqlite3
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -54,7 +55,9 @@ class DecisionLog:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        self.connection = sqlite3.connect(self.path)
+        # the API serves requests from a thread pool, so one connection is shared behind a lock
+        self.connection = sqlite3.connect(self.path, check_same_thread=False)
+        self.lock = threading.Lock()
         self.connection.executescript(SCHEMA)
 
     def record(self, ticket_id: str, stage: str, action_taken: str, reason: str, **fields: Any) -> str:
@@ -66,7 +69,7 @@ class DecisionLog:
             row[key] = json.dumps(value, default=str) if key in JSON_FIELDS and value is not None else value
         columns = ", ".join(row)
         placeholders = ", ".join(f":{key}" for key in row)
-        with self.connection:  # commit per record, so a crash loses at most the record in flight
+        with self.lock, self.connection:  # commit per record, so a crash loses at most the record in flight
             self.connection.execute(f"INSERT INTO decisions ({columns}) VALUES ({placeholders})", row)
         return decision_id
 

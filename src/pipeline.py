@@ -6,8 +6,9 @@ carries an escalation packet.
 """
 
 import json
+import time
 
-from src import config
+from src import config, monitoring
 from src.classify import Classifier, Prediction
 from src.escalation import build_packet
 from src.generate import Generation, generate
@@ -16,7 +17,7 @@ from src.llm import LLMClient, default_client
 from src.logging_store import DecisionLog, summarise
 from src.models import Result, Ticket
 from src.retrieve import Retriever
-from src.route import Thresholds, decide
+from src.route import Thresholds, auto_respond_enabled, decide
 
 # Acceptance criteria each stage serves; replaced by PRD requirement IDs once the PRD exists.
 REQUIREMENTS = {
@@ -54,6 +55,31 @@ class Pipeline:
         self.llm = llm or default_client()
         self.thresholds = thresholds or Thresholds()
         self.customer_names = known_customer_names()
+
+    def handle(self, ticket: Ticket) -> Result:
+        """process() wrapped so that nothing escapes: an exception becomes a logged escalation.
+
+        This is the entry point for the harness and the API. Every ticket is timed and counted
+        for monitoring, whichever path it took.
+        """
+        started = time.perf_counter()
+        try:
+            result = self.process(ticket)
+        except Exception as exc:  # isolate each ticket so one failure cannot stop a run
+            result = Result(ticket_id=ticket.ticket_id, channel=ticket.channel, action="escalate", priority="P1",
+                            reason="Escalated: the pipeline failed on this ticket, so a person should handle it.",
+                            error=f"{type(exc).__name__}: {exc}")
+            result.escalation = {"summary": summarise(ticket.text), "priority": "P1", "why_escalated": result.reason,
+                                 "unsure_about": [f"Processing failed: {result.error}"],
+                                 "original_message": ticket.body or ticket.text}
+            try:
+                self.record_outcome(result, summarise(ticket.text))
+            except Exception as log_exc:  # the run continues; the reconciliation figure will show the gap
+                result.error += f"; decision log write failed: {type(log_exc).__name__}: {log_exc}"
+        seconds = time.perf_counter() - started
+        result.latency_ms = round(seconds * 1000, 2)
+        monitoring.observe(result, seconds, not auto_respond_enabled())
+        return result
 
     def process(self, ticket: Ticket) -> Result:
         if ticket.customer_name:

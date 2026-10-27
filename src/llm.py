@@ -13,6 +13,7 @@
 import hashlib
 import json
 import sqlite3
+import threading
 import time
 from dataclasses import dataclass
 from functools import lru_cache
@@ -49,7 +50,8 @@ def requests_transport(url: str, headers: dict, payload: dict, timeout: float) -
 class ResponseCache:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(path)
+        self.connection = sqlite3.connect(path, check_same_thread=False)
+        self.lock = threading.Lock()
         self.connection.execute("CREATE TABLE IF NOT EXISTS responses "
                                 "(key TEXT PRIMARY KEY, model TEXT, content TEXT, created_at REAL)")
 
@@ -57,7 +59,7 @@ class ResponseCache:
         return self.connection.execute("SELECT model, content FROM responses WHERE key = ?", (key,)).fetchone()
 
     def put(self, key: str, model: str, content: str) -> None:
-        with self.connection:
+        with self.lock, self.connection:
             self.connection.execute("INSERT OR REPLACE INTO responses VALUES (?, ?, ?, ?)",
                                     (key, model, content, time.time()))
 

@@ -36,6 +36,63 @@ def per_class(pairs: list[tuple[str, str]]) -> dict:
             for c, p, r, s in zip(classes, precision, recall, support)}
 
 
+SEGMENT_FIELDS = ("customer_tier", "customer_region", "language_fluency", "channel")
+LONG_TICKET_WORDS = 25  # the development set's median ticket length
+
+
+def _segment_figures(pairs: list) -> dict:
+    labelled = [(t, r) for t, r in pairs if t.labels]
+    answerable = [(t, r) for t, r in labelled if t.labels.get("expected_doc_ids") and r.sources]
+    sent = [(t, r) for t, r in labelled if r.action == "auto_respond" and t.labels.get("expected_doc_ids")]
+    return {
+        "tickets": len(pairs),
+        "auto_answered_pct": _pct(sum(1 for _, r in pairs if r.action == "auto_respond"), len(pairs)),
+        "routing_accuracy_pct": _pct(sum(1 for t, r in labelled if (r.action == "auto_respond")
+                                         == (t.labels.get("expected_route") == "auto_respond")), len(labelled)),
+        "retrieval_hit_pct": _pct(sum(1 for t, r in answerable if {s["doc_id"] for s in r.sources}
+                                      & set(t.labels["expected_doc_ids"])), len(answerable)),
+        "citation_accuracy_pct": _pct(sum(1 for t, r in sent if set(r.cited_doc_ids)
+                                          & set(t.labels["expected_doc_ids"])), len(sent)),
+    }
+
+
+def fairness(tickets: list[Ticket], results: list[Result]) -> tuple[dict, dict]:
+    """Quality per customer group (Governance Framework section 3), and the widest gap per measure."""
+    pairs = list(zip(tickets, results))
+    segments = {}
+    for field in SEGMENT_FIELDS:
+        for value in sorted({getattr(t, field) or "unknown" for t in tickets}):
+            segments[f"{field}={value}"] = _segment_figures(
+                [(t, r) for t, r in pairs if (getattr(t, field) or "unknown") == value])
+    for name, keep in (("short", lambda t: len(t.text.split()) < LONG_TICKET_WORDS),
+                       ("long", lambda t: len(t.text.split()) >= LONG_TICKET_WORDS)):
+        segments[f"length={name}"] = _segment_figures([(t, r) for t, r in pairs if keep(t)])
+
+    gaps = {}
+    for measure in ("auto_answered_pct", "routing_accuracy_pct", "retrieval_hit_pct", "citation_accuracy_pct"):
+        for field in SEGMENT_FIELDS + ("length",):
+            values = [s[measure] for k, s in segments.items() if k.startswith(field + "=")
+                      and s[measure] is not None and s["tickets"] >= 5]
+            if len(values) > 1:
+                gaps[f"{measure} across {field}"] = round(max(values) - min(values), 1)
+    return segments, gaps
+
+
+def intent_calibration(pairs: list) -> dict:
+    """Stated confidence against observed accuracy per band; the condition is within five points."""
+    scored = [(r.intent_confidence, r.intent == t.labels.get("intent")) for t, r in pairs
+              if t.labels and r.intent_confidence is not None]
+    table = {}
+    for low in (0.0, 0.2, 0.4, 0.6, 0.8):
+        band = [(c, ok) for c, ok in scored if low <= c < low + 0.2 or (low == 0.8 and c == 1.0)]
+        if band:
+            stated, observed = statistics.mean(c for c, _ in band), sum(ok for _, ok in band) / len(band)
+            table[f"{low:.1f}-{low + 0.2:.1f}"] = {
+                "n": len(band), "stated": round(stated, 3), "observed": round(observed, 3),
+                "gap_pts": round(100 * (stated - observed), 1)}
+    return table
+
+
 def compute_metrics(tickets: list[Ticket], results: list[Result], log_counts: dict[str, int] | None = None) -> dict:
     total = len(results)
     actions = Counter(r.action for r in results)
@@ -112,6 +169,9 @@ def compute_metrics(tickets: list[Ticket], results: list[Result], log_counts: di
             # an independent rescan of what was actually sent, not a reread of the guardrail's verdict
             "private_data_in_sent_replies": sum(1 for _, r in sent
                                                 if not check_private_data(r.reply or "", set()).passed),
+            "intent_calibration": intent_calibration(labelled),
+            "fairness_segments": fairness(tickets, results)[0],
+            "fairness_widest_gaps_pts": fairness(tickets, results)[1],
             "escalations_with_packet_pct": _pct(sum(1 for r in results if r.action != "auto_respond" and r.escalation),
                                                 sum(1 for r in results if r.action != "auto_respond")),
         },

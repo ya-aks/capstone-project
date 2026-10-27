@@ -1,0 +1,330 @@
+{
+  "run": {
+    "run_id": "20261027T152627Z",
+    "input": "Capstone_Pack/05_Datasets/validation_tickets.json",
+    "decision_log": "/Users/shark/Documents/Capstone Project/storage/decisions.db",
+    "model_provider": "disabled (--no-llm)",
+    "models": [
+      "nvidia/nemotron-3.5-super-vl:free",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "google/gemma-4-31b-it:free"
+    ],
+    "started_at": "2026-10-27T15:26:27.096404+00:00",
+    "duration_s": 4.45
+  },
+  "volume": {
+    "tickets_in_file": 80,
+    "tickets_processed": 80,
+    "auto_responded": 0,
+    "routed_to_auto_respond": 64,
+    "escalated": 80,
+    "blocked_by_guardrails": 0,
+    "pipeline_errors": 0,
+    "tickets_with_ingest_warnings": 0,
+    "by_channel": {
+      "forum": 11,
+      "chat": 22,
+      "docs_comment": 16,
+      "email": 31
+    },
+    "by_route_rule": {
+      "confident": 64,
+      "policy_intent": 14,
+      "no_relevant_docs": 1,
+      "urgent_incident": 1
+    },
+    "escalations_by_priority": {
+      "P2": 48,
+      "P1": 16,
+      "P3": 16
+    }
+  },
+  "business": {
+    "first_contact_resolution_pct": 0.0,
+    "correct_first_contact_resolution_pct": 0.0,
+    "escalation_rate_pct": 100.0,
+    "system_response_ms": {
+      "mean": 55.0,
+      "median": 12.4
+    }
+  },
+  "technical": {
+    "labelled_tickets": 80,
+    "routing_accuracy_pct": 40.0,
+    "intent_accuracy_pct": 100.0,
+    "urgency_accuracy_pct": 43.8,
+    "intent_per_class": {
+      "account_access": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 4
+      },
+      "api_key_issue": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 6
+      },
+      "api_usage_question": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 4
+      },
+      "authentication_failure": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 3
+      },
+      "billing_query": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 10
+      },
+      "compliance_request": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 1
+      },
+      "configuration_help": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 3
+      },
+      "data_export": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 1
+      },
+      "data_residency": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 6
+      },
+      "database_issue": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 1
+      },
+      "deployment_failure": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 5
+      },
+      "feature_request": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 3
+      },
+      "integration_help": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 3
+      },
+      "onboarding": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 4
+      },
+      "performance_degradation": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 3
+      },
+      "quota_or_overage": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 2
+      },
+      "rate_limit": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 1
+      },
+      "rollback_request": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 6
+      },
+      "security_incident": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 4
+      },
+      "sso_configuration": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 1
+      },
+      "unclear_request": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 6
+      },
+      "webhook_issue": {
+        "precision": 100.0,
+        "recall": 100.0,
+        "support": 3
+      }
+    },
+    "latency_ms": {
+      "p50": 12.4,
+      "p95": 15.7
+    },
+    "retrieval_hit_rate_pct": 98.1,
+    "citations_resolving_to_retrieved_pct": null,
+    "citation_accuracy_pct": null,
+    "generation_status": {
+      "unavailable": 64
+    },
+    "generation_cache_hits": 0,
+    "models_used": {}
+  },
+  "governance": {
+    "results_reconcile_with_tickets": true,
+    "decisions_logged_by_stage": {
+      "classification": 80,
+      "generation": 64,
+      "outcome": 80,
+      "routing": 80
+    },
+    "outcome_decisions_logged": 80,
+    "decision_log_reconciles": true,
+    "auto_responses_to_must_escalate_tickets": 0,
+    "guardrail_checks_run": 0,
+    "guardrail_activations": {},
+    "private_data_detections": 0,
+    "private_data_in_sent_replies": 0,
+    "intent_calibration": {
+      "0.8-1.0": {
+        "n": 80,
+        "stated": 0.998,
+        "observed": 1.0,
+        "gap_pts": -0.2
+      }
+    },
+    "fairness_segments": {
+      "customer_tier=business": {
+        "tickets": 30,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 30.0,
+        "retrieval_hit_pct": 100.0,
+        "citation_accuracy_pct": null
+      },
+      "customer_tier=enterprise": {
+        "tickets": 8,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 25.0,
+        "retrieval_hit_pct": 100.0,
+        "citation_accuracy_pct": null
+      },
+      "customer_tier=standard": {
+        "tickets": 42,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 50.0,
+        "retrieval_hit_pct": 95.8,
+        "citation_accuracy_pct": null
+      },
+      "customer_region=asia_pacific": {
+        "tickets": 21,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 28.6,
+        "retrieval_hit_pct": 100.0,
+        "citation_accuracy_pct": null
+      },
+      "customer_region=europe": {
+        "tickets": 25,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 36.0,
+        "retrieval_hit_pct": 94.7,
+        "citation_accuracy_pct": null
+      },
+      "customer_region=latin_america": {
+        "tickets": 7,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 57.1,
+        "retrieval_hit_pct": 100.0,
+        "citation_accuracy_pct": null
+      },
+      "customer_region=north_america": {
+        "tickets": 27,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 48.1,
+        "retrieval_hit_pct": 100.0,
+        "citation_accuracy_pct": null
+      },
+      "language_fluency=fluent": {
+        "tickets": 61,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 34.4,
+        "retrieval_hit_pct": 97.7,
+        "citation_accuracy_pct": null
+      },
+      "language_fluency=non_fluent": {
+        "tickets": 19,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 57.9,
+        "retrieval_hit_pct": 100.0,
+        "citation_accuracy_pct": null
+      },
+      "channel=chat": {
+        "tickets": 22,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 40.9,
+        "retrieval_hit_pct": 91.7,
+        "citation_accuracy_pct": null
+      },
+      "channel=docs_comment": {
+        "tickets": 16,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 50.0,
+        "retrieval_hit_pct": 100.0,
+        "citation_accuracy_pct": null
+      },
+      "channel=email": {
+        "tickets": 31,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 32.3,
+        "retrieval_hit_pct": 100.0,
+        "citation_accuracy_pct": null
+      },
+      "channel=forum": {
+        "tickets": 11,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 45.5,
+        "retrieval_hit_pct": 100.0,
+        "citation_accuracy_pct": null
+      },
+      "length=short": {
+        "tickets": 32,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 46.9,
+        "retrieval_hit_pct": 100.0,
+        "citation_accuracy_pct": null
+      },
+      "length=long": {
+        "tickets": 48,
+        "auto_answered_pct": 0.0,
+        "routing_accuracy_pct": 35.4,
+        "retrieval_hit_pct": 97.1,
+        "citation_accuracy_pct": null
+      }
+    },
+    "fairness_widest_gaps_pts": {
+      "auto_answered_pct across customer_tier": 0.0,
+      "auto_answered_pct across customer_region": 0.0,
+      "auto_answered_pct across language_fluency": 0.0,
+      "auto_answered_pct across channel": 0.0,
+      "auto_answered_pct across length": 0.0,
+      "routing_accuracy_pct across customer_tier": 25.0,
+      "routing_accuracy_pct across customer_region": 28.5,
+      "routing_accuracy_pct across language_fluency": 23.5,
+      "routing_accuracy_pct across channel": 17.7,
+      "routing_accuracy_pct across length": 11.5,
+      "retrieval_hit_pct across customer_tier": 4.2,
+      "retrieval_hit_pct across customer_region": 5.3,
+      "retrieval_hit_pct across language_fluency": 2.3,
+      "retrieval_hit_pct across channel": 8.3,
+      "retrieval_hit_pct across length": 2.9
+    },
+    "escalations_with_packet_pct": 100.0
+  }
+}
