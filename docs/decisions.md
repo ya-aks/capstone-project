@@ -47,3 +47,43 @@ only removes clearly irrelevant passages.
 
 **Revisit if:** the embedding model or chunking strategy changes. Rerun
 `python -m evaluation.chunking_comparison`.
+
+## D-03: Route on calibrated intent confidence, with a 0.95 threshold
+
+**Decision:** auto-respond only if every check passes, in this order:
+
+1. The kill switch is off.
+2. The ticket was classified (no fallback).
+3. The intent is not a policy intent: security_incident, compliance_request, feature_request or unclear_request.
+4. It is not an urgent incident: a database or performance intent with P(urgency=high) ≥ **0.30**.
+5. At least one passage clears the retrieval floor.
+6. Calibrated intent confidence is ≥ **0.95**.
+
+The first check that fails decides, and its reason is logged.
+
+**Evidence:** [threshold_selection.md](threshold_selection.md) and [classifier_report.md](classifier_report.md).
+Both use out-of-fold predictions on the 500 development tickets, grouped by body.
+
+- **Intent is the one signal routing can trust.** Out-of-fold accuracy is 95.0% and calibration error 2.8% (target within 5 points). At 0.95, every one of the 304 automatic answers (60.8%) had the right intent. Only 4 were errors that routing could have caught.
+- **The labels' routing rule was reverse-engineered exactly.** Auto-respond means: answerable from docs, and not a policy intent, and not (database/performance with high urgency). This explains all 500 development labels. The policy rules mirror it so that confidence can never override them.
+- **The thresholds minimise expected cost.** A wrong automatic answer is costed at 4x an unnecessary escalation, after the Head of Support's "every ticket that bounces to tier two costs us roughly four times" and "I would rather it said nothing than said something wrong". At cost ratios 1–2 the optimum drops to 0.30–0.35 with about 95% intent precision. That trade-off is the client's to accept.
+
+**Revisit if:** the cost ratio is disputed, the classifier is retrained, or validation shows the
+calibration drifting.
+
+## D-04: Answerability and urgency are not trusted for routing
+
+**Decision:** the answerability prediction is logged but not used to route. Urgency only drives
+the incident rule and escalation priority, and leans towards urgent whenever it is uncertain.
+
+**Evidence:**
+
+- Identical ticket bodies carry different labels in the development set. Urgency differs in 67 of 78 repeated bodies, and answerability in 41 of 78.
+- Even a perfect text-only model is capped at 73% (urgency) and 87% (answerability).
+- Out of fold, the models reach 48.8% urgency (majority baseline 45.2%) and 73.2% answerability (baseline 71.4%, AUC about 0.65).
+- Multiplying answerability into the routing score left route precision flat at about 78% across every threshold, so it added noise rather than safety.
+
+**Consequence:** about a quarter of automatic routes are tickets the labels call unanswerable.
+Generation must be able to say it cannot answer, and the grounding guardrail must block
+unsupported answers. These are the controls for that gap (day four). Report this as a limit on
+the routing figures.

@@ -39,6 +39,8 @@ class Result(BaseModel):
     intent: Optional[str] = None
     intent_confidence: Optional[float] = None
     urgency: Optional[str] = None
+    priority: Optional[str] = Field(None, description="P1-P3, the order a person should pick escalations up in")
+    route_rule: Optional[str] = None
     sources: list[dict[str, Any]] = Field(default_factory=list)
     draft: Optional[str] = None
     guardrails: dict[str, str] = Field(default_factory=dict)

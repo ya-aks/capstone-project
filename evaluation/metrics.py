@@ -7,6 +7,8 @@ file with the ticket schema, including the hidden set.
 import statistics
 from collections import Counter
 
+from sklearn.metrics import precision_recall_fscore_support
+
 from src.models import Result, Ticket
 
 
@@ -21,7 +23,19 @@ def _percentile(values: list[float], q: float) -> float | None:
     return round(ordered[min(len(ordered) - 1, int(q * len(ordered)))], 1)
 
 
-def compute_metrics(tickets: list[Ticket], results: list[Result]) -> dict:
+def per_class(pairs: list[tuple[str, str]]) -> dict:
+    """Precision and recall per class, in percent, for (expected, predicted) pairs."""
+    if not pairs:
+        return {}
+    expected, predicted = zip(*pairs)
+    classes = sorted(set(expected))
+    precision, recall, _, support = precision_recall_fscore_support(
+        expected, predicted, labels=classes, zero_division=0)
+    return {c: {"precision": round(100 * p, 1), "recall": round(100 * r, 1), "support": int(s)}
+            for c, p, r, s in zip(classes, precision, recall, support)}
+
+
+def compute_metrics(tickets: list[Ticket], results: list[Result], log_counts: dict[str, int] | None = None) -> dict:
     total = len(results)
     actions = Counter(r.action for r in results)
     # results are in ticket order; pairing by position stays correct even if an input repeats a ticket_id
@@ -35,6 +49,7 @@ def compute_metrics(tickets: list[Ticket], results: list[Result]) -> dict:
     intent_scored = [(t, r) for t, r in labelled if r.intent is not None]
 
     latencies = [r.latency_ms for r in results]
+    log_counts = log_counts or {}
     return {
         "volume": {
             "tickets_in_file": len(tickets),
@@ -45,6 +60,8 @@ def compute_metrics(tickets: list[Ticket], results: list[Result]) -> dict:
             "pipeline_errors": sum(1 for r in results if r.error),
             "tickets_with_ingest_warnings": sum(1 for t in tickets if t.parse_warnings),
             "by_channel": dict(Counter(r.channel for r in results)),
+            "by_route_rule": dict(Counter(r.route_rule or "none" for r in results)),
+            "escalations_by_priority": dict(Counter(r.priority for r in results if r.action != "auto_respond")),
         },
         "business": {
             "first_contact_resolution_pct": _pct(actions["auto_respond"], total),
@@ -58,10 +75,16 @@ def compute_metrics(tickets: list[Ticket], results: list[Result]) -> dict:
             "routing_accuracy_pct": _pct(route_correct, len(labelled)),
             "intent_accuracy_pct": _pct(sum(1 for t, r in intent_scored if r.intent == t.labels.get("intent")),
                                         len(intent_scored)),
+            "urgency_accuracy_pct": _pct(sum(1 for t, r in intent_scored if r.urgency == t.labels.get("urgency")),
+                                         len(intent_scored)),
+            "intent_per_class": per_class([(t.labels.get("intent"), r.intent) for t, r in intent_scored]),
             "latency_ms": {"p50": _percentile(latencies, 0.5), "p95": _percentile(latencies, 0.95)},
         },
         "governance": {
             "results_reconcile_with_tickets": total == len(tickets),
+            "decisions_logged_by_stage": log_counts,
+            "outcome_decisions_logged": log_counts.get("outcome", 0),
+            "decision_log_reconciles": log_counts.get("outcome", 0) == len(tickets),
             "auto_responses_to_must_escalate_tickets": unsafe_auto,
             "guardrail_activations": dict(Counter(name for r in results
                                                   for name, outcome in r.guardrails.items() if outcome != "pass")),
@@ -75,7 +98,14 @@ def render_markdown(metrics: dict, run_info: dict) -> str:
              f"- Started: {run_info['started_at']}",
              f"- Duration: {run_info['duration_s']} s", ""]
     for group, figures in metrics.items():
+        tables = {k: v for k, v in figures.items() if v and isinstance(v, dict)
+                  and all(isinstance(x, dict) for x in v.values())}
         lines += [f"## {group.capitalize()}", "", "| Measure | Value |", "|---|---|"]
-        lines += [f"| {name} | {value} |" for name, value in figures.items()]
+        lines += [f"| {name} | {value} |" for name, value in figures.items() if name not in tables]
         lines.append("")
+        for name, rows in tables.items():
+            columns = list(next(iter(rows.values())))
+            lines += [f"### {name}", "", "| class | " + " | ".join(columns) + " |", "|---|" + "---|" * len(columns)]
+            lines += [f"| {key} | " + " | ".join(str(row[c]) for c in columns) + " |" for key, row in rows.items()]
+            lines.append("")
     return "\n".join(lines)

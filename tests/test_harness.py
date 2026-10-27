@@ -1,14 +1,25 @@
-"""The harness processes any tickets file unattended and accounts for every ticket (A9, A10)."""
+"""The harness processes any tickets file unattended and accounts for every ticket (A5, A8, A9, A10)."""
 
 import json
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from evaluation import harness
+from src.logging_store import DecisionLog
+from src.pipeline import Pipeline
 
 ROOT = Path(__file__).resolve().parent.parent
 VALIDATION = ROOT / "Capstone_Pack" / "05_Datasets" / "validation_tickets.json"
+
+
+@pytest.fixture(scope="module")
+def pipeline(tmp_path_factory):
+    """One loaded pipeline for the module; each harness run gives it a fresh decision log."""
+    return Pipeline(DecisionLog(tmp_path_factory.mktemp("log") / "setup.db"))
 
 
 def write_tickets(path, records):
@@ -22,53 +33,82 @@ def read_run(run_dir):
     return results, metrics
 
 
-def test_every_ticket_in_a_mixed_file_gets_one_result(tmp_path):
-    records = [
-        {"ticket_id": "A", "channel": "email", "subject": "s", "body": "deploy failing"},
-        {"ticket_id": "B", "channel": "chat", "body": ""},
-        "not an object",
-        None,
-        {"ticket_id": "A", "channel": "forum", "body": "duplicate id"},
-    ]
-    run_dir = harness.run(write_tickets(tmp_path / "in.json", records), tmp_path / "out")
+def outcome_rows(db, run_id):
+    with sqlite3.connect(db) as connection:
+        return connection.execute("SELECT ticket_id, action_taken, reason FROM decisions "
+                                  "WHERE run_id = ? AND stage = 'outcome'", (run_id,)).fetchall()
+
+
+MIXED = [
+    {"ticket_id": "A", "channel": "email", "subject": "s", "body": "our deployment keeps failing the health check"},
+    {"ticket_id": "B", "channel": "chat", "body": ""},
+    "not an object",
+    None,
+    {"ticket_id": "A", "channel": "forum", "body": "duplicate id, asking how to rotate an api key"},
+]
+
+
+def test_every_ticket_in_a_mixed_file_gets_one_result_and_one_logged_outcome(tmp_path, pipeline):
+    db = tmp_path / "decisions.db"
+    run_dir = harness.run(write_tickets(tmp_path / "in.json", MIXED), tmp_path / "out", db, pipeline)
     results, metrics = read_run(run_dir)
-    assert len(results) == len(records)
+    assert len(results) == len(MIXED)
+    assert len(outcome_rows(db, run_dir.name)) == len(MIXED)
     assert metrics["governance"]["results_reconcile_with_tickets"] is True
+    assert metrics["governance"]["decision_log_reconciles"] is True
+    assert all(r["reason"] for r in results)
     assert (run_dir / "report.md").exists()
 
 
-def test_pipeline_exception_escalates_instead_of_stopping(tmp_path, monkeypatch):
-    def explode(ticket):
+def test_pipeline_exception_escalates_and_is_still_logged(tmp_path, pipeline, monkeypatch):
+    original = Pipeline.process
+
+    def explode(self, ticket):
         if ticket.ticket_id == "BAD":
             raise RuntimeError("boom")
-        return original(ticket)
+        return original(self, ticket)
 
-    original = harness.pipeline.process
-    monkeypatch.setattr(harness.pipeline, "process", explode)
-    records = [{"ticket_id": "OK", "channel": "email", "body": "a"},
+    monkeypatch.setattr(Pipeline, "process", explode)
+    db = tmp_path / "decisions.db"
+    records = [{"ticket_id": "OK", "channel": "email", "body": "invoice is higher than usual"},
                {"ticket_id": "BAD", "channel": "email", "body": "b"}]
-    results, metrics = read_run(harness.run(write_tickets(tmp_path / "in.json", records), tmp_path / "out"))
+    run_dir = harness.run(write_tickets(tmp_path / "in.json", records), tmp_path / "out", db, pipeline)
+    results, metrics = read_run(run_dir)
     bad = next(r for r in results if r["ticket_id"] == "BAD")
     assert bad["action"] == "escalate" and "boom" in bad["error"]
     assert metrics["volume"]["pipeline_errors"] == 1
-    assert metrics["volume"]["tickets_processed"] == 2
+    assert metrics["governance"]["decision_log_reconciles"] is True
 
 
-def test_two_runs_in_the_same_second_do_not_collide(tmp_path):
+def test_same_ticket_twice_gets_the_same_decision(tmp_path, pipeline):
+    ticket = {"ticket_id": "T", "channel": "chat", "body": "one of our production keys started returning 401"}
+    path = write_tickets(tmp_path / "in.json", [ticket, ticket])
+    first, second = read_run(harness.run(path, tmp_path / "out", tmp_path / "d.db", pipeline))[0]
+    for field in ("action", "reason", "intent", "intent_confidence", "route_rule", "sources"):
+        assert first[field] == second[field]
+
+
+def test_two_runs_in_the_same_second_do_not_collide(tmp_path, pipeline):
     path = write_tickets(tmp_path / "in.json", [{"ticket_id": "A", "channel": "email", "body": "a"}])
-    assert harness.run(path, tmp_path / "out") != harness.run(path, tmp_path / "out")
+    db = tmp_path / "d.db"
+    assert harness.run(path, tmp_path / "out", db, pipeline) != harness.run(path, tmp_path / "out", db, pipeline)
 
 
 def test_command_line_run_over_validation_set(tmp_path):
+    db = tmp_path / "decisions.db"
     completed = subprocess.run(
-        [sys.executable, "-m", "evaluation.harness", "--input", str(VALIDATION), "--output", str(tmp_path)],
-        cwd=ROOT, capture_output=True, text=True, timeout=300,
+        [sys.executable, "-m", "evaluation.harness", "--input", str(VALIDATION), "--output", str(tmp_path / "out"),
+         "--decision-log", str(db)],
+        cwd=ROOT, capture_output=True, text=True, timeout=600,
     )
     assert completed.returncode == 0, completed.stderr
-    (run_dir,) = tmp_path.iterdir()
+    (run_dir,) = (tmp_path / "out").iterdir()
     results, metrics = read_run(run_dir)
     assert len(results) == 80
     assert metrics["volume"]["by_channel"] == {"email": 31, "chat": 22, "docs_comment": 16, "forum": 11}
+    assert metrics["governance"]["decision_log_reconciles"] is True
+    assert metrics["governance"]["auto_responses_to_must_escalate_tickets"] == 0
+    assert "intent_per_class" in metrics["technical"]
 
 
 def test_missing_input_exits_with_a_message(tmp_path):

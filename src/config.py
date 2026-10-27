@@ -28,3 +28,12 @@ RETRIEVAL_TOP_K = int(os.getenv("RETRIEVAL_TOP_K", "5"))
 CHUNKING_STRATEGY = os.getenv("CHUNKING_STRATEGY", "document")
 # Cosine similarity below which a passage is treated as irrelevant and dropped.
 RETRIEVAL_MIN_SCORE = float(os.getenv("RETRIEVAL_MIN_SCORE", "0.30"))
+
+# Routing thresholds, chosen from development data; see docs/decisions.md (D-03).
+ROUTE_MIN_CONFIDENCE = float(os.getenv("ROUTE_MIN_CONFIDENCE", "0.95"))
+ROUTE_INCIDENT_URGENCY = float(os.getenv("ROUTE_INCIDENT_URGENCY", "0.30"))
+# Creating this file stops all automatic answers on the next ticket, with no restart or deploy.
+KILL_SWITCH_PATH = _path("KILL_SWITCH_PATH", "storage/AUTO_RESPOND_DISABLED")
+
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./storage/decisions.db")
+DECISION_DB_PATH = _path("DECISION_DB_PATH", DATABASE_URL.removeprefix("sqlite:///"))
