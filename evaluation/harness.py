@@ -1,0 +1,82 @@
+"""Run the full pipeline over a tickets file, unattended, and write a metrics report (A9, A10).
+
+    python -m evaluation.harness --input Capstone_Pack/05_Datasets/validation_tickets.json \\
+                                 --output evaluation/results/
+
+Each run writes to its own folder under --output:
+    results.jsonl   one terminal outcome per ticket
+    metrics.json    the figures from evaluation.metrics
+    report.md       the same figures as a readable table
+
+A ticket that makes the pipeline raise is escalated with the error recorded, never dropped.
+"""
+
+import argparse
+import json
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from tqdm import tqdm
+
+from evaluation.metrics import compute_metrics, render_markdown
+from src import pipeline
+from src.ingest import load_tickets
+from src.models import Result, Ticket
+
+
+def run_one(ticket: Ticket) -> Result:
+    started = time.perf_counter()
+    try:
+        result = pipeline.process(ticket)
+    except Exception as exc:  # isolate each ticket so one failure cannot stop the run
+        result = Result(ticket_id=ticket.ticket_id, channel=ticket.channel, action="escalate",
+                        reason="Escalated: the pipeline failed on this ticket, so a person should handle it.",
+                        error=f"{type(exc).__name__}: {exc}")
+    result.latency_ms = round((time.perf_counter() - started) * 1000, 2)
+    return result
+
+
+def run(input_path: str, output_dir: str) -> Path:
+    started_at = datetime.now(timezone.utc)
+    run_id = started_at.strftime("%Y%m%dT%H%M%SZ")
+    run_dir = Path(output_dir) / run_id
+    suffix = 1
+    while run_dir.exists():
+        run_dir = Path(output_dir) / f"{run_id}-{suffix}"
+        suffix += 1
+    run_dir.mkdir(parents=True)
+
+    tickets = load_tickets(input_path)
+    results = []
+    with open(run_dir / "results.jsonl", "w", encoding="utf-8") as out:
+        for ticket in tqdm(tickets, desc="tickets", unit="ticket"):
+            result = run_one(ticket)
+            results.append(result)
+            out.write(result.model_dump_json() + "\n")
+            out.flush()  # partial results survive if the process is killed
+
+    metrics = compute_metrics(tickets, results)
+    run_info = {"run_id": run_id, "input": str(input_path), "started_at": started_at.isoformat(),
+                "duration_s": round((datetime.now(timezone.utc) - started_at).total_seconds(), 2)}
+    (run_dir / "metrics.json").write_text(json.dumps({"run": run_info, **metrics}, indent=2), encoding="utf-8")
+    (run_dir / "report.md").write_text(render_markdown(metrics, run_info), encoding="utf-8")
+    return run_dir
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Process a tickets file end to end and report metrics.")
+    parser.add_argument("--input", required=True, help="tickets file (JSON array, {'tickets': [...]}, or JSON Lines)")
+    parser.add_argument("--output", required=True, help="directory to write the run folder into")
+    args = parser.parse_args()
+
+    if not Path(args.input).is_file():
+        sys.exit(f"input file not found: {args.input}")
+    run_dir = run(args.input, args.output)
+    print(f"run complete: {run_dir}")
+    print((run_dir / "report.md").read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    main()

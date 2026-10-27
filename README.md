@@ -25,6 +25,21 @@ Check the environment (Python, packages, datasets, embedding model, Chroma, SQLi
 python scripts/check_setup.py
 ```
 
+## Running
+
+Print one normalised ticket per channel:
+
+```bash
+python -m src.ingest --input Capstone_Pack/05_Datasets/validation_tickets.json
+```
+
+Process a full tickets file unattended. Any file with the ticket schema works. Each run writes
+`results.jsonl`, `metrics.json` and `report.md` to its own timestamped folder under `--output`:
+
+```bash
+python -m evaluation.harness --input Capstone_Pack/05_Datasets/validation_tickets.json --output evaluation/results/
+```
+
 ## Tests
 
 ```bash
