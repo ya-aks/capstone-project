@@ -13,6 +13,7 @@ storage/models/ until the training data changes.
 
 import argparse
 import hashlib
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,6 +33,30 @@ FALLBACK_URGENCY = "high"  # an urgency we could not read is treated as urgent, 
 MODEL_PATH = config.ROOT / "storage" / "models" / "classifier.joblib"
 TRAINING_PATH = config.DATA_DIR / "development_tickets.json"
 FOLDS = 5
+
+# Business-impact cues the urgency head sees next to the embedding. Sentence embeddings place a
+# ticket by topic, so "how does pagination work" and "deploys fail and we cannot ship" can sit
+# close together; these flags carry the cost to the customer that the topic hides. Each is 0 or 1.
+# Out of fold they lift recall of high urgency and calibration at the same accuracy (D-09).
+URGENCY_CUES = (
+    r"\bproduction\b|\bprod\b|\blive\b",
+    r"\bdown\b|outage|\boffline\b",
+    r"can ?not|can't|unable|blocked|blocking",
+    r"all (of )?(our )?users|customers|everyone",
+    r"urgent|asap|immediately|critical|emergency|right now",
+    r"revenue|money|losing|data loss|lost data",
+    r"\bship|deploy|release|launch",
+    r"broken|failing|fails|failed|error",
+    r"how (do|can|does)|wondering|question|curious|when you get a chance|no rush",  # a customer who can wait
+)
+_URGENCY_CUES = [re.compile(p, re.IGNORECASE) for p in URGENCY_CUES]
+FEATURES_VERSION = "urgency-cues-1"  # part of the model version, so a change here retrains the saved model
+
+
+def urgency_features(texts: list[str], X: np.ndarray) -> np.ndarray:
+    """The urgency head's input: the embedding plus one flag per business-impact cue."""
+    cues = np.array([[1.0 if cue.search(text) else 0.0 for cue in _URGENCY_CUES] for text in texts])
+    return np.hstack([X, cues.reshape(len(texts), len(_URGENCY_CUES))])
 
 
 def _softmax(scores: np.ndarray) -> np.ndarray:
@@ -99,7 +124,7 @@ class Prediction:
 
 
 def _training_hash(path: Path) -> str:
-    payload = path.read_bytes() + config.EMBEDDING_MODEL.encode()
+    payload = path.read_bytes() + config.EMBEDDING_MODEL.encode() + FEATURES_VERSION.encode()
     return hashlib.sha256(payload).hexdigest()[:16]
 
 
@@ -117,7 +142,8 @@ class Classifier:
             CalibratedHead().fit(X, [lab["intent"] for lab in labels], groups),
             # urgency and answerability carry label noise (identical bodies labelled differently),
             # so they use stronger regularisation; C was compared at 0.1, 1 and 10 out of fold
-            CalibratedHead(C=1.0).fit(X, [lab["urgency"] for lab in labels], groups),
+            CalibratedHead(C=1.0).fit(urgency_features([t.text for t in tickets], X),
+                                      [lab["urgency"] for lab in labels], groups),
             CalibratedHead(C=1.0).fit(X, [bool(lab["answerable_from_docs"]) for lab in labels], groups),
             version=f"embed-logreg-{_training_hash(path)}",
         )
@@ -144,7 +170,7 @@ class Classifier:
         try:
             X = embed([ticket.text])
             intent_p = self.intent.predict_proba(X)[0]
-            urgency_p = self.urgency.predict_proba(X)[0]
+            urgency_p = self.urgency.predict_proba(urgency_features([ticket.text], X))[0]
             answerable_p = self.answerable.predict_proba(X)[0]
         except Exception as exc:  # A3 asks for a defined fallback rather than an exception
             return self._fallback(f"classifier failed: {type(exc).__name__}: {exc}")
@@ -206,8 +232,13 @@ def report(model: Classifier, path: Path = TRAINING_PATH) -> str:
         lines += [f"## {name}", "",
                   f"- Accuracy: {correct.mean():.3f}",
                   f"- Temperature: {head.temperature:.3f}",
-                  f"- Expected calibration error (10 bands): {expected_calibration_error(confidence, correct)}", "",
-                  "| confidence band | n | stated | observed |", "|---|---|---|---|"]
+                  f"- Expected calibration error (10 bands): {expected_calibration_error(confidence, correct)}"]
+        if name == "urgency":  # a missed urgent ticket costs more than an over-prioritised one
+            y_arr = np.array(y)
+            lines.append("- Recall: " + ", ".join(
+                f"{c} {((predicted == c) & (y_arr == c)).sum() / (y_arr == c).sum():.3f}"
+                for c in ("high", "medium", "low")))
+        lines += ["", "| confidence band | n | stated | observed |", "|---|---|---|---|"]
         lines += [f"| {r['band']} | {r['n']} | {r['stated']} | {r['observed']} |"
                   for r in calibration_table(confidence, correct)]
         lines.append("")

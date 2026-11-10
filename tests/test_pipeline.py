@@ -85,3 +85,20 @@ def test_every_path_writes_stage_records(tmp_path):
     p.process(normalise({"ticket_id": "T", "channel": "email", "body": ANSWERABLE,
                          "received_at": "2026-03-14T09:22:00Z"}))
     assert p.log.counts() == {"classification": 1, "routing": 1, "generation": 1, "validation": 1, "outcome": 1}
+
+
+TERSE = "same event coming many times. is it normal or we have wrong setting?"
+
+
+def test_terse_ticket_finds_its_article_through_the_predicted_intent(pipeline):
+    # a non-fluent development ticket that used to escalate as no_relevant_docs (D-10)
+    result = run(pipeline, TERSE, ticket_id="TERSE", language_fluency="non_fluent")
+    assert result.route_rule != "no_relevant_docs"
+    assert "DOC-API-003" in [s["doc_id"] for s in result.sources]
+
+
+def test_fluency_label_never_changes_the_decision(pipeline):
+    decisions = {(r.action, r.route_rule, tuple(s["doc_id"] for s in r.sources))
+                 for r in (run(pipeline, TERSE, ticket_id=f"F-{f}", language_fluency=f)
+                           for f in ("fluent", "non_fluent", None))}
+    assert len(decisions) == 1

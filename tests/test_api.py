@@ -45,5 +45,6 @@ def test_audit_trail_for_a_ticket(client):
 def test_health_and_metrics(client):
     health = client.get("/health").json()
     assert health["status"] == "ok" and health["indexed_passages"] > 0
+    assert health["auto_respond_mode"] in ("send", "review") and isinstance(health["review_tiers"], list)
     metrics = client.get("/metrics").text
     assert "tickets_processed_total" in metrics and "guardrail_blocks_total" in metrics

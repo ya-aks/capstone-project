@@ -53,6 +53,21 @@ are in `metrics.json` under `governance.fairness_segments` and `governance.fairn
 - Citation accuracy was 100% in every segment.
 - In development data, whole-document retrieval was even across fluency (95.0% against 95.1% hit@3, D-01).
 
+**Fluency audit, 2026-11-10 (D-10).** The routing decisions were re-scored by fluency without the
+model: fluent 83.6% (61 tickets), non-fluent 57.9% (19 tickets), a 25.7-point gap. Each stage was
+then compared on development data, out of fold:
+
+- **Classification is even.** Intent accuracy is 94.5% fluent against 96.7% non-fluent. Neither group has a confidently wrong intent.
+- **Development routing is even:** 69.2% fluent against 70.0% non-fluent.
+- **The validation gap is case mix, not different treatment.** All 8 non-fluent errors are automatic answers to tickets labelled unanswerable from the docs. This is the D-04 blind spot, and it catches every such fluent ticket too (9 of 9). Such tickets are 42% of the non-fluent validation sample but 15% of the fluent one (p = 0.02).
+- **One fluency effect was real, in retrieval.** The relevance floor removed the right article for short non-fluent tickets: hit@3 was 90.2% against 95.0%.
+- **Fix:** add the confidently predicted intent to the retrieval query, for every ticket alike. Non-fluent hit@3 rose to 95.1%, and fluent stayed at 95.0%. Non-fluent development routing rose to 71.7%. Validation figures are unchanged.
+- **Not done:** escalating or re-thresholding non-fluent tickets. Their classification is no less reliable, so it would deny them service for an error that is not theirs.
+
+**Caveat:** 19 tickets give a 95% interval of 33–80% on the non-fluent figure. The case-mix
+reading is moderately confident, not proven. The remaining gap closes only with a better
+answerability signal, which would help both groups.
+
 **[YOU]** Interpret these figures after the live gate run, state the sample sizes, and say whether
 the routing gap is the system's or the labels'. Decision D-04 shows the labels are noisy.
 

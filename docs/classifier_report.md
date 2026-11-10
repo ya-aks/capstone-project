@@ -1,6 +1,6 @@
 # Classifier report
 
-Model `embed-logreg-fafbb0e10c7410b0`, trained on `development_tickets.json` (500 tickets). Figures are out-of-fold over 5 folds grouped by ticket body, so every prediction is on wording the model did not see in training.
+Model `embed-logreg-e3edbb1f28328d1b`, trained on `development_tickets.json` (500 tickets). Figures are out-of-fold over 5 folds grouped by ticket body, so every prediction is on wording the model did not see in training.
 
 ## intent
 
@@ -17,15 +17,17 @@ Model `embed-logreg-fafbb0e10c7410b0`, trained on `development_tickets.json` (50
 
 ## urgency
 
-- Accuracy: 0.488
-- Temperature: 1.187
-- Expected calibration error (10 bands): 0.0429
+- Accuracy: 0.490
+- Temperature: 1.397
+- Expected calibration error (10 bands): 0.0281
+- Recall: high 0.514, medium 0.646, low 0.188
 
 | confidence band | n | stated | observed |
 |---|---|---|---|
-| 0.2-0.4 | 62 | 0.382 | 0.371 |
-| 0.4-0.6 | 377 | 0.485 | 0.456 |
-| 0.6-0.8 | 61 | 0.645 | 0.803 |
+| 0.2-0.4 | 61 | 0.376 | 0.361 |
+| 0.4-0.6 | 353 | 0.475 | 0.459 |
+| 0.6-0.8 | 85 | 0.652 | 0.706 |
+| 0.8-1.0 | 1 | 0.848 | 1.0 |
 
 ## answerable
 

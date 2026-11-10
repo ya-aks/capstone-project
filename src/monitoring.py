@@ -35,7 +35,7 @@ def observe(result: Result, seconds: float, kill_switch_on: bool) -> None:
     for name, outcome in result.guardrails.items():
         if outcome.startswith("fail"):
             GUARDRAIL_BLOCKS.labels(guardrail=name).inc()
-    if result.action != "auto_respond":
+    if result.action in ("escalate", "block"):  # a draft_for_review is counted under TICKETS, not here
         ESCALATIONS.labels(priority=result.priority or "unknown").inc()
     if result.error:
         ERRORS.inc()

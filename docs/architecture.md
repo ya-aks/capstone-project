@@ -72,3 +72,4 @@ in [decisions.md](decisions.md):
 - model and failure handling: D-05
 - grounding 0.60: D-06
 - blocking injection before generation: D-07
+- sending by default, with a review mode that holds answers for an agent: D-11

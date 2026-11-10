@@ -3,6 +3,11 @@
 Contract: one Ticket in, exactly one Result out, and exactly one "outcome" record in the decision
 log per ticket, whichever path the ticket takes. Every ticket that does not end in a sent answer
 carries an escalation packet.
+
+The delivery mode (D-11) only changes the last step. In "send" mode an answer that passes every
+guardrail goes to the customer. In "review" mode, or for a customer tier listed in REVIEW_TIERS,
+it ends as draft_for_review instead: nothing is sent, and the packet carries the draft for an
+agent to approve.
 """
 
 import json
@@ -16,7 +21,7 @@ from src.guardrails import GuardrailReport, scan_ticket, validate
 from src.llm import LLMClient, default_client
 from src.logging_store import DecisionLog, summarise
 from src.models import Result, Ticket
-from src.retrieve import Retriever
+from src.retrieve import Retriever, retrieval_query
 from src.route import Thresholds, auto_respond_enabled, decide
 
 # Acceptance criteria each stage serves; replaced by PRD requirement IDs once the PRD exists.
@@ -48,13 +53,25 @@ def known_customer_names() -> set[str]:
 
 class Pipeline:
     def __init__(self, log: DecisionLog, classifier: Classifier | None = None, retriever: Retriever | None = None,
-                 llm: LLMClient | None = None, thresholds: Thresholds | None = None):
+                 llm: LLMClient | None = None, thresholds: Thresholds | None = None, mode: str | None = None,
+                 review_tiers: set[str] | frozenset[str] | None = None):
         self.log = log
         self.classifier = classifier or Classifier.load()
         self.retriever = retriever or Retriever()
         self.llm = llm or default_client()
         self.thresholds = thresholds or Thresholds()
         self.customer_names = known_customer_names()
+        self.mode = mode or config.AUTO_RESPOND_MODE
+        if self.mode not in config.DELIVERY_MODES:
+            raise ValueError(f"unknown delivery mode {self.mode!r}; expected one of {config.DELIVERY_MODES}")
+        self.review_tiers = frozenset(t.lower() for t in (config.REVIEW_TIERS if review_tiers is None
+                                                          else review_tiers))
+
+    def delivery_mode(self, ticket: Ticket) -> str:
+        """send or review for this ticket: review if the mode says so or the customer's tier is listed."""
+        if self.mode == "review" or (ticket.customer_tier or "").lower() in self.review_tiers:
+            return "review"
+        return "send"
 
     def handle(self, ticket: Ticket) -> Result:
         """process() wrapped so that nothing escapes: an exception becomes a logged escalation.
@@ -68,7 +85,7 @@ class Pipeline:
         except Exception as exc:  # isolate each ticket so one failure cannot stop a run
             result = Result(ticket_id=ticket.ticket_id, channel=ticket.channel, action="escalate", priority="P1",
                             reason="Escalated: the pipeline failed on this ticket, so a person should handle it.",
-                            error=f"{type(exc).__name__}: {exc}")
+                            error=f"{type(exc).__name__}: {exc}", delivery_mode=self.delivery_mode(ticket))
             result.escalation = {"summary": summarise(ticket.text), "priority": "P1", "why_escalated": result.reason,
                                  "unsure_about": [f"Processing failed: {result.error}"],
                                  "original_message": ticket.body or ticket.text}
@@ -89,23 +106,27 @@ class Pipeline:
             self.log.record(ticket.ticket_id, "ingest", "repaired", "Ingest repaired the ticket before processing.",
                             input_summary=summary, details={"parse_warnings": ticket.parse_warnings})
 
+        mode = self.delivery_mode(ticket)
         prediction = self.classifier.predict(ticket)
         self._log_classification(ticket, prediction, summary)
 
-        passages = self.retriever.search(ticket.text) if not prediction.fallback_reason else []
-        decision = decide(prediction, passages, self.thresholds)
+        query = retrieval_query(ticket.text, prediction.intent, prediction.intent_confidence, self.thresholds.auto)
+        passages = self.retriever.search(query) if not prediction.fallback_reason else []
+        decision = decide(prediction, passages, self.thresholds, text=ticket.text)
         sources = [{"doc_id": p.doc_id, "chunk_id": p.chunk_id, "score": p.score} for p in passages]
         self.log.record(
             ticket.ticket_id, "routing", decision.action, decision.reason, input_summary=summary,
             prediction=decision.rule, confidence=decision.auto_score, threshold=decision.threshold,
             sources_used=sources, requirement_ids=REQUIREMENTS["routing"],
             details={"priority": decision.priority, "retrieval_min_score": config.RETRIEVAL_MIN_SCORE,
-                     "incident_urgency_threshold": self.thresholds.incident_high_urgency})
+                     "incident_urgency_threshold": self.thresholds.incident_high_urgency,
+                     "delivery_mode": mode})
 
         result = Result(ticket_id=ticket.ticket_id, channel=ticket.channel, action=decision.action,
                         reason=decision.reason, intent=prediction.intent,
                         intent_confidence=prediction.intent_confidence, urgency=prediction.urgency,
-                        priority=decision.priority, route_rule=decision.rule, sources=sources)
+                        priority=decision.priority, route_rule=decision.rule, sources=sources,
+                        delivery_mode=mode)
         generation = report = None
         if decision.action == "auto_respond" and not (scan := scan_ticket(ticket)).passed:
             report = GuardrailReport([scan])
@@ -116,7 +137,7 @@ class Pipeline:
             result.action = "block"
             result.reason = f"Blocked and escalated: {scan.name} ({scan.detail}); the ticket was not sent to the model."
         elif decision.action == "auto_respond":
-            generation = generate(ticket, passages, self.llm)
+            generation = generate(ticket, passages, self.llm, mode=mode)
             self._log_generation(ticket, generation, summary)
             result.generation_status, result.model = generation.status, generation.model
             result.prompt_version, result.cached = generation.prompt_version, generation.cached
@@ -129,13 +150,19 @@ class Pipeline:
                     result.reason = ("Blocked and escalated: " +
                                      "; ".join(f"{c.name} ({c.detail})" for c in report.failures) + ".")
                 else:
-                    result.reply = generation.reply
                     result.cited_doc_ids = sorted({d for s in generation.answer.answer_sentences for d in s.doc_ids})
+                    if mode == "review":  # the draft goes in the packet; nothing reaches the customer yet
+                        result.action = "draft_for_review"
+                        result.reason = ("Drafted for review: the answer passed every guardrail, but in review mode "
+                                         "a support agent must approve it before it is sent.")
+                    else:
+                        result.reply = generation.reply
             else:
                 result.action, result.reason = "escalate", GENERATION_ESCALATIONS[generation.status]
 
         if result.action != "auto_respond":
-            result.escalation = build_packet(ticket, prediction, decision, passages, result.reason, generation, report)
+            result.escalation = build_packet(ticket, prediction, decision, passages, result.reason, generation, report,
+                                             for_review=result.action == "draft_for_review")
         self.record_outcome(result, summary)
         return result
 
@@ -177,4 +204,6 @@ class Pipeline:
             requirement_ids=REQUIREMENTS["outcome"],
             details={"priority": result.priority, "route_rule": result.route_rule, "error": result.error,
                      "generation_status": result.generation_status, "model": result.model,
-                     "cited_doc_ids": result.cited_doc_ids})
+                     "cited_doc_ids": result.cited_doc_ids, "delivery_mode": result.delivery_mode,
+                     "requires_agent_approval": result.action == "draft_for_review",
+                     "sent_to_customer": result.action == "auto_respond"})

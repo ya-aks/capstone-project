@@ -20,8 +20,18 @@ from src.retrieve import Passage
 
 PROMPT_PATH = config.PROMPTS_DIR / "build" / "generate_answer.md"
 
-DISCLOSURE = ("This reply was drafted automatically from our documentation. If it does not resolve the issue, "
-              "reply to this message and a member of the support team will pick it up.")
+# Fixed closing text, one per delivery mode (D-11). Each says the reply was automated, that the
+# sources are cited above, and how to reach a person. The review wording says an agent checked it,
+# which is only true because a review draft is never sent until an agent approves it.
+DISCLOSURES = {
+    "send": ("This reply was drafted automatically from our documentation and sent without a person reviewing "
+             "it. The articles it relies on are listed under Sources. If it does not resolve the issue, reply to "
+             "this message and a member of the support team will pick it up."),
+    "review": ("This reply was drafted automatically from our documentation and checked by a member of the "
+               "support team before it was sent. The articles it relies on are listed under Sources. If it does "
+               "not resolve the issue, reply to this message and the support team will follow up."),
+}
+DISCLOSURE = DISCLOSURES["send"]
 
 
 class Sentence(BaseModel):
@@ -89,7 +99,7 @@ def parse_answer(content: str) -> ModelAnswer:
     return ModelAnswer.model_validate(json.loads(match.group(0)))
 
 
-def compose_reply(answer: ModelAnswer, passages: list[Passage]) -> str:
+def compose_reply(answer: ModelAnswer, passages: list[Passage], mode: str = "send") -> str:
     cited = []
     for sentence in answer.answer_sentences:
         for doc_id in sentence.doc_ids:
@@ -100,10 +110,12 @@ def compose_reply(answer: ModelAnswer, passages: list[Passage]) -> str:
     body = " ".join(sentence.text.strip() + "".join(f" [{number[d]}]" for d in sentence.doc_ids)
                     for sentence in answer.answer_sentences)
     sources = "\n".join(f"[{number[d]}] {titles.get(d, d)} ({d})" for d in cited)
-    return f"Hello,\n\n{body}\n\nSources:\n{sources}\n\n{DISCLOSURE}"
+    return f"Hello,\n\n{body}\n\nSources:\n{sources}\n\n{DISCLOSURES[mode]}"
 
 
-def generate(ticket: Ticket, passages: list[Passage], client: LLMClient, prompt: Prompt | None = None) -> Generation:
+def generate(ticket: Ticket, passages: list[Passage], client: LLMClient, prompt: Prompt | None = None,
+             mode: str = "send") -> Generation:
+    """mode picks the closing disclosure only; the model call and its cache key are the same in both."""
     prompt = prompt or load_prompt()
     try:
         response = client.complete_json(build_messages(prompt, ticket, passages), prompt.label)
@@ -117,5 +129,5 @@ def generate(ticket: Ticket, passages: list[Passage], client: LLMClient, prompt:
 
     status = "ok" if answer.can_answer and answer.answer_sentences else "cannot_answer"
     return Generation(status, prompt.label, answer=answer,
-                      reply=compose_reply(answer, passages) if status == "ok" else None,
+                      reply=compose_reply(answer, passages, mode) if status == "ok" else None,
                       model=response.model, cached=response.cached, latency_ms=response.latency_ms)

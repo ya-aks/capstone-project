@@ -128,6 +128,21 @@ def build_index(strategy: str = config.CHUNKING_STRATEGY, docs: list[dict] | Non
     return collection
 
 
+def retrieval_query(text: str, intent: str | None = None, intent_confidence: float = 0.0,
+                    min_confidence: float = config.ROUTE_MIN_CONFIDENCE) -> str:
+    """The ticket text, with the predicted intent appended when the classifier is confident of it (D-10).
+
+    Short or non-fluent tickets ("same event coming many times") can score every article below the
+    relevance floor even when the classifier reads them correctly. Naming the intent in the query
+    gives the embedding the topic words the phrasing lacks. It is applied to every ticket the same
+    way; fluency is never an input. An unconfident intent is left out so it cannot pull in the
+    articles for a misread request.
+    """
+    if intent and intent_confidence >= min_confidence:
+        return f"{text} ({intent.replace('_', ' ')})"
+    return text
+
+
 class Retriever:
     def __init__(self, strategy: str = config.CHUNKING_STRATEGY, min_score: float = config.RETRIEVAL_MIN_SCORE):
         self.strategy = strategy

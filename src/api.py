@@ -56,6 +56,7 @@ def health():
     llm = pipeline.llm
     breaker_open = getattr(llm, "open_until", 0) > getattr(llm, "clock", lambda: 0)()
     return {"status": "ok", "auto_respond_enabled": auto_respond_enabled(),
+            "auto_respond_mode": pipeline.mode, "review_tiers": sorted(pipeline.review_tiers),
             "classifier_version": pipeline.classifier.version,
             "indexed_passages": pipeline.retriever.collection.count(),
             "models": config.LLM_MODELS, "provider_circuit_open": breaker_open,

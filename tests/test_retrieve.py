@@ -3,7 +3,7 @@
 import pytest
 
 from src import config, retrieve
-from src.retrieve import STRATEGIES, Retriever, build_index, chunk_corpus, load_corpus
+from src.retrieve import STRATEGIES, Retriever, build_index, chunk_corpus, load_corpus, retrieval_query
 
 CORPUS = load_corpus()
 DOC_IDS = {d["doc_id"] for d in CORPUS}
@@ -84,6 +84,28 @@ def test_empty_query_returns_nothing(retriever, query):
 def test_irrelevant_query_returns_nothing_rather_than_something():
     strict = Retriever("document", min_score=0.9)
     assert strict.search("what is the recipe for banana bread") == []
+
+
+def test_confident_intent_is_appended_to_the_query():
+    assert retrieval_query("same event coming many times", "webhook_issue", 0.97) == \
+        "same event coming many times (webhook issue)"
+
+
+@pytest.mark.parametrize("intent, confidence", [("webhook_issue", 0.5), (None, 1.0), ("", 1.0)])
+def test_unconfident_or_missing_intent_leaves_the_query_alone(intent, confidence):
+    assert retrieval_query("same event coming many times", intent, confidence) == "same event coming many times"
+
+
+# Non-fluent development tickets whose right article fell below the relevance floor until the
+# predicted intent was added to the query (D-10). Fluent hit@3 was unchanged by the same change.
+@pytest.mark.parametrize("text, intent, expected", [
+    ("same event coming many times. is it normal or we have wrong setting?", "webhook_issue", "DOC-API-003"),
+    ("can you please point me at right starting place? i am having created account but the console has "
+     "more in it than I expect.", "onboarding", "DOC-ONB-001"),
+])
+def test_intent_expansion_recovers_terse_non_fluent_tickets(retriever, text, intent, expected):
+    assert expected not in [p.doc_id for p in retriever.search(text, k=3)]
+    assert expected in [p.doc_id for p in retriever.search(retrieval_query(text, intent, 1.0), k=3)]
 
 
 def test_index_is_reused_until_the_corpus_changes():

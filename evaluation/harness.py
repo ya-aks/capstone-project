@@ -62,6 +62,7 @@ def run(input_path: str, output_dir: str, decision_log_path: str | Path | None =
     run_info = {"run_id": run_dir.name, "input": str(input_path), "decision_log": str(log.path),
                 "model_provider": "disabled (--no-llm)" if no_llm else config.LLM_BASE_URL,
                 "models": config.LLM_MODELS,
+                "auto_respond_mode": pipeline.mode, "review_tiers": sorted(pipeline.review_tiers),
                 "started_at": started_at.isoformat(),
                 "duration_s": round((datetime.now(timezone.utc) - started_at).total_seconds(), 2)}
     (run_dir / "metrics.json").write_text(json.dumps({"run": run_info, **metrics}, indent=2), encoding="utf-8")

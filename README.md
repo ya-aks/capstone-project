@@ -110,6 +110,22 @@ docker compose up -d
 Create `storage/AUTO_RESPOND_DISABLED`, or set `AUTO_RESPOND_ENABLED=false`, and every ticket
 escalates from the next one onwards. The file needs no restart. Delete it to resume.
 
+## Delivery mode: send or review
+
+`AUTO_RESPOND_MODE` in `.env` decides what happens to an answer that passes routing, generation
+and every guardrail:
+
+- **`send`** (default, and what the evaluation gate measures): the reply goes to the customer at once. Its closing line says it was drafted automatically and sent without a person reviewing it, that the articles it relies on are listed under Sources, and that replying reaches the support team.
+- **`review`**: nothing is sent. The ticket ends as `draft_for_review`, with the same packet an escalation gets: summary, cited pages, and the draft with status "awaiting agent approval". The draft's closing line says a member of the support team checked it, which is true only because it is never sent until an agent approves it.
+
+`REVIEW_TIERS=enterprise` (comma-separated) holds answers for those customer tiers in review
+whatever the mode. Both settings are read at startup. `GET /health` reports them. Every outcome
+record in the decision log carries `delivery_mode`, `requires_agent_approval` and
+`sent_to_customer`. The metrics report counts drafts in `drafted_for_review`, apart from sent and
+escalated tickets. `first_contact_resolution_pct` counts only replies sent with no person
+involved, so it is 0 in review mode. `first_contact_resolution_if_drafts_approved_pct` shows the
+ceiling if agents approve every draft. See [D-11](docs/decisions.md#d-11-answers-are-sent-by-default-and-held-for-an-agent-in-review-mode).
+
 ## Model provider
 
 - **Default:** free models on OpenRouter, set by `MODEL_NAME` and `MODEL_FALLBACKS` in `.env`.

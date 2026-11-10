@@ -20,7 +20,7 @@ import numpy as np
 
 from src.classify import Classifier, Prediction, TRAINING_PATH
 from src.ingest import load_tickets
-from src.retrieve import Retriever
+from src.retrieve import Retriever, retrieval_query
 from src.route import Thresholds, decide
 
 
@@ -41,7 +41,7 @@ def oof_predictions(model: Classifier, tickets) -> list[Prediction]:
 def evaluate(tickets, predictions, passages, thresholds: Thresholds, wrong_cost: float) -> dict:
     auto = wrong_intent = wrong_route = controllable = missed = unsafe = 0
     for ticket, prediction, found in zip(tickets, predictions, passages):
-        decision = decide(prediction, found, thresholds)
+        decision = decide(prediction, found, thresholds, text=ticket.text)
         should_auto = ticket.labels["expected_route"] == "auto_respond"
         if decision.action == "auto_respond":
             auto += 1
@@ -75,7 +75,9 @@ def main() -> None:
     tickets = [t for t in load_tickets(TRAINING_PATH) if t.labels]
     predictions = oof_predictions(model, tickets)
     retriever = Retriever()
-    passages = [retriever.search(t.text) for t in tickets]
+    # the same query the pipeline sends (D-10); expansion uses the fixed threshold, not each candidate
+    passages = [retriever.search(retrieval_query(t.text, p.intent, p.intent_confidence))
+                for t, p in zip(tickets, predictions)]
     should = np.array([t.labels["expected_route"] == "auto_respond" for t in tickets])
 
     def sweep(cost):

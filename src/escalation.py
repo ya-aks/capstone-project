@@ -3,6 +3,10 @@
 From the tier-two interview: "here is the ticket, here is what I think it is about, here is the
 documentation that seemed relevant, and here is specifically what I was not confident about".
 Built without a model call, so every escalation gets a packet even during a provider outage.
+
+In review mode (D-11) an answer that passed every check gets the same packet, so the agent who
+approves it sees the draft, the pages it cites and the summary: "a draft and the relevant page
+attached", as the tier-one agent asked.
 """
 
 import re
@@ -41,15 +45,23 @@ def unsure_about(prediction: Prediction, generation: Generation | None, report: 
 
 
 def build_packet(ticket: Ticket, prediction: Prediction, decision: RouteDecision, passages: list[Passage],
-                 reason: str, generation: Generation | None = None, report: GuardrailReport | None = None) -> dict:
+                 reason: str, generation: Generation | None = None, report: GuardrailReport | None = None,
+                 for_review: bool = False) -> dict:
     draft = None
     if generation and generation.reply:
-        draft = {"text": generation.reply,
-                 "status": "blocked by guardrails; do not send as is" if report and report.blocked else "unsent draft"}
+        if report and report.blocked:
+            status = "blocked by guardrails; do not send as is"
+        elif for_review:
+            status = ("awaiting agent approval; passed every guardrail. Check it against the cited pages, then "
+                      "send or edit it. Its closing line tells the customer an agent checked it.")
+        else:
+            status = "unsent draft"
+        draft = {"text": generation.reply, "status": status}
     return {
         "summary": generation.answer.summary if generation and generation.answer.summary else _extract_summary(ticket),
         "priority": decision.priority,
         "why_escalated": reason,
+        "needs_agent_approval": for_review,
         "channel": ticket.channel,
         "customer": {"customer_id": ticket.customer_id, "tier": ticket.customer_tier,
                      "region": ticket.customer_region, "language_fluency": ticket.language_fluency},
