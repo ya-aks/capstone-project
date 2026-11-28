@@ -1,0 +1,103 @@
+{
+  "summary": {
+    "replies_judged": 8,
+    "key_points": {
+      "full": 4,
+      "partial": 3,
+      "none": 1
+    },
+    "contradicts_reference": 0,
+    "violates_must_not_claim": 0,
+    "mean_score": 4.12,
+    "prompt": "PR-EVAL-02 v1.0.0",
+    "results": "evaluation/results/reference_sample/20261120T074459Z/results.jsonl",
+    "errors": 0
+  },
+  "judgements": [
+    {
+      "ticket_id": "DEV-0485",
+      "key_points": "full",
+      "missing": [],
+      "contradicts_reference": false,
+      "violates_must_not_claim": false,
+      "score": 5,
+      "reason": "The reply covers the reference's actionable advice for this ticket: check the effective permissions view, confirm the invitation was accepted (pending invitations expire after seven days), and prefer group membership over direct assignment. It adds no conflicting advice and makes none of the prohibited claims."
+    },
+    {
+      "ticket_id": "DEV-0323",
+      "key_points": "none",
+      "missing": [
+        "work through the documentation checks in order",
+        "note which step changes the behaviour",
+        "reply with observations if the issue persists so the account can be inspected"
+      ],
+      "contradicts_reference": false,
+      "violates_must_not_claim": false,
+      "score": 3,
+      "reason": "The reply gives specific advice about enabling just-in-time provisioning but provides none of the reference answer's actionable troubleshooting steps, so it is useful but missing the reference's recommended process."
+    },
+    {
+      "ticket_id": "DEV-0071",
+      "key_points": "full",
+      "missing": [],
+      "contradicts_reference": false,
+      "violates_must_not_claim": false,
+      "score": 5,
+      "reason": "The reply covers all reference actionable advice: check the seven-day delivery log, return 2xx quickly and process asynchronously due to the five-second timeout, use idempotency with the event identifier for at-least-once delivery, and verify signatures over raw request bytes. It adds non-conflicting detail about 24-hour retries and endpoint disabling, and makes no forbidden claims."
+    },
+    {
+      "ticket_id": "DEV-0377",
+      "key_points": "partial",
+      "missing": [
+        "cursor pagination guidance (use cursor instead of offset, pass next_cursor, stop when null)",
+        "cursor expiration after an hour and checkpointing"
+      ],
+      "contradicts_reference": false,
+      "violates_must_not_claim": false,
+      "score": 3,
+      "reason": "The reply correctly recommends the export endpoint and the 200-record page size limit, but omits the reference's key advice about cursor pagination versus offset pagination and cursor expiration/checkpointing."
+    },
+    {
+      "ticket_id": "DEV-0428",
+      "key_points": "full",
+      "missing": [],
+      "contradicts_reference": false,
+      "violates_must_not_claim": false,
+      "score": 5,
+      "reason": "The reply includes all reference actionable advice (create project then service, connect repo or push image, set env vars before first deployment, watch logs after deploy) and adds the migration-specific guidance the ticket requests, without conflicting with the reference or making forbidden claims."
+    },
+    {
+      "ticket_id": "DEV-0423",
+      "key_points": "full",
+      "missing": [],
+      "contradicts_reference": false,
+      "violates_must_not_claim": false,
+      "score": 5,
+      "reason": "The reply provides all actionable rollback steps from the reference: choose the last healthy revision, roll back with about a thirty-second traffic move and no rebuild, revert any database migration before the service, and record the incident. It makes no forbidden claims and does not conflict with the reference."
+    },
+    {
+      "ticket_id": "DEV-0183",
+      "key_points": "partial",
+      "missing": [
+        "rate limits are per organisation, not per key, so additional keys won't raise quota",
+        "limit can be raised on Business/Enterprise plans"
+      ],
+      "contradicts_reference": false,
+      "violates_must_not_claim": false,
+      "score": 3,
+      "reason": "The reply correctly notes search/export are more tightly limited, advises reading rate-limit headers, and recommends exponential backoff with jitter, but omits the key per-organisation limit detail and the option to request a higher limit on Business/Enterprise plans."
+    },
+    {
+      "ticket_id": "DEV-0478",
+      "key_points": "partial",
+      "missing": [
+        "Set a usage alert on the billing page",
+        "Offer to review the invoice reference if the breakdown does not explain the charges"
+      ],
+      "contradicts_reference": false,
+      "violates_must_not_claim": false,
+      "score": 4,
+      "reason": "The reply covers the core actionable advice (usage breakdown, staging/dev billing, anniversary billing period) but omits the usage-alert suggestion and the offer to escalate with the invoice reference."
+    }
+  ]
+}

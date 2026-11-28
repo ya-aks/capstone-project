@@ -20,3 +20,5 @@ evaluation/results/scratch/
 .coverage
 htmlcov/
 .ipynb_checkpoints/
+report/
+workbooks/

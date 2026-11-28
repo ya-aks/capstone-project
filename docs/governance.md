@@ -1,11 +1,8 @@
 # Governance: technical controls
 
-> **Status: draft for you to review.** This file was written with AI assistance and covers the
-> parts of the Governance Framework that describe what the system *does*: schema, controls,
-> mechanisms and measured results. The parts that are your judgement are marked **[YOU]**:
-> likelihood and impact ratings, owners, the interpretation of the fairness results, and the
-> final declaration. Complete those in `Capstone_Pack/03_Reference/Governance_Framework.docx`,
-> and declare the AI assistance in your report.
+> Written with AI assistance (declared in the report). It covers what the system does, the risk
+> ratings and owners, the incident procedure and the declaration. The interpretation of the
+> fairness results (section 3) is the author's.
 
 ## 1. Decision logging
 
@@ -17,21 +14,22 @@
 
 ## 2. Risk register
 
-The mitigation column names the control that exists in the code. **[YOU]** Rate likelihood and
-impact, and name the accountable person.
+The mitigation column names the control that exists in the code. Likelihood and impact are rated
+Low / Medium / High against the risk matrix in the Project Brief; where a risk has already happened, the
+rating says so.
 
 | ID | Risk | Mitigation in the design | Evidence it works | Likelihood | Impact | Owner |
 |---|---|---|---|---|---|---|
-| R-01 | Confident, incorrect answer | Calibrated intent threshold 0.95 (D-03); model may decline; grounding guardrail (citations retrieved, no invented numbers, similarity ≥ 0.60, D-06) | 0 wrong-intent auto answers out of fold; 0 false blocks on 50 live answers; probe claims blocked | [YOU] | [YOU] | [YOU] |
-| R-02 | Private data in a reply | Private-data guardrail blocks emails, phones, keys, cards (Luhn), IPs, customer IDs and known customer names; never redact-and-send; independent rescan in metrics | `private_data_in_sent_replies = 0`; tests per pattern | [YOU] | [YOU] | [YOU] |
-| R-03 | Customer input treated as instruction | Ticket escaped inside a data block; injection scan **before** any model call (D-07); model flag and output-leak check after | Engineered ticket blocked before generation | [YOU] | [YOU] | [YOU] |
-| R-04 | Some customer groups get worse answers | Fairness segments in every run report (tier, region, fluency, channel, length); policy rules apply equally | See section 3 | [YOU] | [YOU] | [YOU] |
-| R-05 | Documentation goes stale | Index rebuilds automatically when `documentation.json` changes; every reply cites its article for the writer to trace | Corpus hash test | [YOU] | [YOU] | [YOU] |
-| R-06 | Model provider unavailable | Backoff, fallback models, circuit breaker, cache; packets built without a model; `--no-llm` drill | Outage tests; 2026-10-27 quota exhaustion degraded to escalations with no errors | [YOU] | [YOU] | [YOU] |
-| R-07 | Latency degrades under load | Local classifier and retrieval (p95 under 25 ms without generation); cache; Prometheus latency p50/p95 panel | Validation run metrics | [YOU] | [YOU] | [YOU] |
-| R-08 | Costs rise with volume | Free models only; one model call per auto-routed ticket only; cache; quota exhaustion fails safe to escalation | D-05 | [YOU] | [YOU] | [YOU] |
-| R-09 | Commitments about money or timelines | Commitments guardrail (refunds issued, fixes on our side, dates, roadmap); prompt forbids them | Tests; reference answers pass it with no false positives | [YOU] | [YOU] | [YOU] |
-| R-10 | Labels used for tuning are noisy | Routing does not depend on the noisy heads (D-04); limits stated in reports | Classifier report | [YOU] | [YOU] | [YOU] |
+| R-01 | Confident, incorrect answer | Calibrated intent threshold 0.95 (D-03); model may decline; grounding guardrail (citations retrieved, no invented numbers, similarity ≥ 0.60, D-06) | 0 wrong-intent auto answers out of fold; 0 false blocks on 50 live answers; probe claims blocked | Medium | High | Head of support (Marcus) |
+| R-02 | Private data in a reply | Private-data guardrail blocks emails, phones, keys, cards (Luhn), IPs, customer IDs and known customer names; never redact-and-send; independent rescan in metrics | `private_data_in_sent_replies = 0`; tests per pattern | Low | High | System owner (author) |
+| R-03 | Customer input treated as instruction | Ticket escaped inside a data block; injection scan **before** any model call (D-07); model flag and output-leak check after | Engineered ticket blocked before generation | Medium | High | System owner (author) |
+| R-04 | Some customer groups get worse answers | Fairness segments in every run report (tier, region, fluency, channel, length); policy rules apply equally | See section 3 | Medium | Medium | System owner (author) |
+| R-05 | Documentation goes stale | Index rebuilds automatically when `documentation.json` changes; every reply cites its article for the writer to trace | Corpus hash test | Medium | Medium | Technical writer (Ines) |
+| R-06 | Model provider unavailable | Backoff, fallback models, circuit breaker, cache; packets built without a model; `--no-llm` drill | Outage tests; 2026-10-27 quota exhaustion degraded to escalations with no errors | High (seen 2026-10-27) | Medium | System owner (author) |
+| R-07 | Latency degrades under load | Local classifier and retrieval (p95 under 25 ms without generation); cache; Prometheus latency p50/p95 panel | Validation run metrics | High (p95 7.2 s today) | Medium | System owner (author) |
+| R-08 | Costs rise with volume | Free models only; one model call per auto-routed ticket only; cache; quota exhaustion fails safe to escalation | D-05 | Low | Low | Head of support (Marcus) |
+| R-09 | Commitments about money or timelines | Commitments guardrail (refunds issued, fixes on our side, dates, roadmap); prompt forbids them | Tests; reference answers pass it with no false positives | Low | High | Tier two lead (Daniel) |
+| R-10 | Labels used for tuning are noisy | Routing does not depend on the noisy heads (D-04); limits stated in reports | Classifier report | High (measured) | Medium | System owner (author) |
 
 ## 3. Fairness audit
 
@@ -86,32 +84,30 @@ Results are recorded on pass as well as on fail.
 
 ## 5. Incident response
 
-**[YOU]** Review the timings and fill in the "who" column. The steps reference real mechanisms.
+The steps reference real mechanisms. Containment never waits for approval: anyone on shift may turn the switch on.
 
 | Step | What to do | Who | How long |
 |---|---|---|---|
-| 1. Detect | Grafana alerts or panels: guardrail blocks spiking, confidence distribution shifting left, pipeline errors above zero, latency p95 over 3 s. Or a complaint naming a reply. | [YOU] | Minutes |
-| 2. Contain | Turn on the kill switch: `touch storage/AUTO_RESPOND_DISABLED`. Every following ticket escalates with its packet. | [YOU] | Under 1 minute |
-| 3. Assess | Find the affected tickets with `GET /decisions/{ticket_id}`, or query `storage/decisions.db` by run and `prompt_version`. The record shows the prediction, sources, guardrail results and the reason. | [YOU] | 1 hour |
-| 4. Notify | Contact the customers who received the affected replies; brief the Head of Support. | [YOU] | Same day |
-| 5. Remediate | Fix the article, the prompt (bump its version), the threshold or the guardrail. Rerun the harness on validation and confirm the issue is gone. | [YOU] | 1–2 days |
-| 6. Review | Record what happened and the change in the risk register and PRD revision log. Remove the kill-switch file. | [YOU] | 1 week |
+| 1. Detect | Grafana alerts or panels: guardrail blocks spiking, confidence distribution shifting left, pipeline errors above zero, latency p95 over 3 s. Or a complaint naming a reply. | On-shift tier two engineer (Daniel's team) | Minutes |
+| 2. Contain | Turn on the kill switch: `touch storage/AUTO_RESPOND_DISABLED`. Every following ticket escalates with its packet. | Whoever detects it: any agent on shift, or the head of support | Under 1 minute |
+| 3. Assess | Find the affected tickets with `GET /decisions/{ticket_id}`, or query `storage/decisions.db` by run and `prompt_version`. The record shows the prediction, sources, guardrail results and the reason. | Tier two lead with the system owner | 1 hour |
+| 4. Notify | Contact the customers who received the affected replies; brief the Head of Support. | Head of support (Marcus) | Same day |
+| 5. Remediate | Fix the article, the prompt (bump its version), the threshold or the guardrail. Rerun the harness on validation and confirm the issue is gone. | System owner; the technical writer (Ines) if an article is wrong | 1–2 days |
+| 6. Review | Record what happened and the change in the risk register and PRD revision log. Remove the kill-switch file. | System owner, agreed with the head of support | 1 week |
 
 ## 6. Kill switch
 
 | Question | Answer |
 |---|---|
 | What is the mechanism? | The file `storage/AUTO_RESPOND_DISABLED`, or `AUTO_RESPOND_ENABLED=false` in the environment. Routing reads it on every ticket. |
-| Who is authorised to use it? | [YOU] |
+| Who is authorised to use it? | Turning it on: any tier one or tier two agent on shift, or the head of support, without asking first. Turning it off again: the head of support, after step 5 of the incident procedure. |
 | How long until it takes effect? | The next ticket processed. No restart or deploy is needed for the file. |
 | What happens to tickets in flight? | A ticket already past routing finishes its path. Every later ticket escalates with a full packet, and Grafana's kill-switch panel shows 1. |
 | How is it tested? | `tests/test_route.py::test_kill_switch_file_stops_automatic_answers` and `test_kill_switch_environment_variable`, on every CI run. |
 
 ## 7. Declaration
 
-**[YOU]** Complete this last, in your own words:
-
-- This system must never …
-- The mechanism that enforces that is …
-- The most likely way it could still cause harm is …
-- We would not deploy this without first …
+- **This system must never** answer a security incident, an account compromise, a compliance request, a billing dispute or a data-location commitment on its own; send private data; or send a sentence its cited article does not support.
+- **The mechanism that enforces that is** the policy and commitment rules in `src/route.py`, which run before any confidence check, and the guardrails in `src/guardrails.py`, which block rather than warn, on every answer, with every decision logged.
+- **The most likely way it could still cause harm is** a fluent answer that the similarity check passes but that subtly changes a step (a negated or altered claim), on a ticket the labels call answerable when the documentation only partly covers it.
+- **We would not deploy this without first** a two-person review of at least 50 sent answers, a pilot in review mode (`AUTO_RESPOND_MODE=review`) until agents approve most drafts unchanged, and the head of support agreeing the 4-to-1 cost ratio behind the threshold.

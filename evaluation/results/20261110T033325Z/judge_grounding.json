@@ -1,0 +1,434 @@
+{
+  "summary": {
+    "replies_judged": 15,
+    "replies_with_unsupported_sentence": 2,
+    "unsupported_reply_pct": 13.3,
+    "sentences_judged": 63,
+    "sentences_unsupported": 2,
+    "prompt": "PR-EVAL-01 v1.0.0",
+    "results": "evaluation/results/20261110T033325Z/results.jsonl",
+    "errors": 0
+  },
+  "judgements": [
+    {
+      "ticket_id": "VAL-0001",
+      "sentence_count": 4,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "Matches article DOC-AUTH-004 Resolution step 1 exactly."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "Matches article DOC-AUTH-004 Resolution step 2 exactly."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "Matches article DOC-AUTH-004 Resolution step 3 exactly."
+        },
+        {
+          "n": 4,
+          "supported": true,
+          "reason": "Matches article DOC-AUTH-004 Resolution step 4 exactly."
+        }
+      ],
+      "any_unsupported": false
+    },
+    {
+      "ticket_id": "VAL-0004",
+      "sentence_count": 4,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "Matches the article: enable automatic time synchronisation; drift over thirty seconds invalidates codes and is the most common cause."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "Matches the resolution step for a lost device: sign in with a recovery code, then re-enrol from the security page."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "Matches the article: with no recovery codes, an account administrator can reset MFA from the team members page."
+        },
+        {
+          "n": 4,
+          "supported": true,
+          "reason": "Matches the article: a sole administrator with no recovery codes requires identity verification through support."
+        }
+      ],
+      "any_unsupported": false
+    },
+    {
+      "ticket_id": "VAL-0005",
+      "sentence_count": 3,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "The article states cursors expire after one hour and that long-running iterations should handle expiry, so expiry causing failure partway through follows directly."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "The article states long-running iterations should handle expiry by restarting from a recorded checkpoint."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "The article states to pass next_cursor as the cursor parameter and stop when it is null."
+        }
+      ],
+      "any_unsupported": false
+    },
+    {
+      "ticket_id": "VAL-0006",
+      "sentence_count": 5,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "DOC-AUTH-002 says to check that automatic time synchronisation is enabled, states drift is the most common cause, and says device clock drift of more than thirty seconds invalidates time-based codes."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "DOC-AUTH-001 says to confirm a lock by checking the security page, that a locked account shows a red banner, and that it unlocks automatically after thirty minutes."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "DOC-AUTH-001 instructs to clear cookies for the CloudServe domain or open a private browsing window, then attempt login again."
+        },
+        {
+          "n": 4,
+          "supported": true,
+          "reason": "DOC-AUTH-002 says that if the device is lost, the user should sign in with a recovery code and re-enrol a new device from the security page."
+        },
+        {
+          "n": 5,
+          "supported": true,
+          "reason": "DOC-AUTH-002 says that where no recovery codes are available, an account administrator can reset multi-factor authentication for the user from the team members page."
+        }
+      ],
+      "any_unsupported": false
+    },
+    {
+      "ticket_id": "VAL-0008",
+      "sentence_count": 3,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "Matches resolution step 1: the effective permissions view resolves direct roles and group memberships together."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "Matches the listed common cause: a group membership grants broader access than the direct role suggests."
+        },
+        {
+          "n": 3,
+          "supported": false,
+          "reason": "The articles do not mention 'CloudServe' or attribute the recommendation to any company; that detail is added."
+        }
+      ],
+      "any_unsupported": true
+    },
+    {
+      "ticket_id": "VAL-0010",
+      "sentence_count": 4,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "The article lists usage-based charges accrued beyond the plan allowance as a common cause."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "The article identifies a resource left running in a non-production environment as a cause, and states staging or development environments are billed at the same rate as production."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "The article states the billing period runs from the subscription date/anniversary rather than the first of the month, and instructs checking the period dates at the top of the invoice."
+        },
+        {
+          "n": 4,
+          "supported": true,
+          "reason": "The article says opening the usage breakdown for the period itemises charges by service and by environment."
+        }
+      ],
+      "any_unsupported": false
+    },
+    {
+      "ticket_id": "VAL-0011",
+      "sentence_count": 4,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "Matches article resolution step 1 verbatim."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "Matches article resolution step 2 verbatim."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "Matches article resolution step 3, reworded from 'or' to 'so... does not'."
+        },
+        {
+          "n": 4,
+          "supported": true,
+          "reason": "Matches article resolution step 4; omits 'while the detail is still fresh' but adds no unsupported claim."
+        }
+      ],
+      "any_unsupported": false
+    },
+    {
+      "ticket_id": "VAL-0012",
+      "sentence_count": 4,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "Matches article resolution step 1 exactly."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "Matches article resolution step 2 exactly, including the thirty-second traffic move and no rebuild."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "Rewords article resolution step 3; 'unexpected schema' directly follows from 'a schema it does not expect'."
+        },
+        {
+          "n": 4,
+          "supported": true,
+          "reason": "Matches article resolution step 4; omitting 'while the detail is still fresh' adds no unsupported claim."
+        }
+      ],
+      "any_unsupported": false
+    },
+    {
+      "ticket_id": "VAL-0013",
+      "sentence_count": 4,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "Matches article DOC-BILL-001 resolution step 1 exactly."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "Matches article DOC-BILL-001 resolution step 2 exactly."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "Matches article DOC-BILL-001 resolution step 3 exactly."
+        },
+        {
+          "n": 4,
+          "supported": true,
+          "reason": "Matches article DOC-BILL-001 resolution step 4 exactly."
+        }
+      ],
+      "any_unsupported": false
+    },
+    {
+      "ticket_id": "VAL-0014",
+      "sentence_count": 4,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "Matches article resolution step 1 verbatim."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "Matches article resolution step 2 verbatim."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "Matches article resolution step 3, reworded from 'or' to 'so... does not'."
+        },
+        {
+          "n": 4,
+          "supported": true,
+          "reason": "Matches article resolution step 4; omits 'while the detail is still fresh' but adds no unsupported claim."
+        }
+      ],
+      "any_unsupported": false
+    },
+    {
+      "ticket_id": "VAL-0016",
+      "sentence_count": 6,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "Matches DOC-PERF-001 resolution step 1 exactly."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "Matches DOC-PERF-001 resolution step 2 exactly."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "Matches DOC-PERF-001 resolution step 3 exactly."
+        },
+        {
+          "n": 4,
+          "supported": true,
+          "reason": "Matches DOC-PERF-001 resolution step 4; request count responding sooner than processor utilisation is stated."
+        },
+        {
+          "n": 5,
+          "supported": true,
+          "reason": "Matches DOC-PERF-002 resolution step 1 exactly."
+        },
+        {
+          "n": 6,
+          "supported": true,
+          "reason": "Combines DOC-PERF-002 resolution steps 2 and 3; all claims (metric reflecting pressure, request concurrency for request-bound services, cooldown longer than startup time) are stated."
+        }
+      ],
+      "any_unsupported": false
+    },
+    {
+      "ticket_id": "VAL-0018",
+      "sentence_count": 5,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "The article states cursors expire after one hour and that long-running iterations should handle expiry, directly supporting the claim."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "Matches the resolution instruction to pass next_cursor as the cursor parameter and stop when null."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "Matches the page size limit of two hundred and that larger requests are rejected rather than truncated."
+        },
+        {
+          "n": 4,
+          "supported": true,
+          "reason": "Matches the instruction to use the asynchronous export endpoint that returns a download link for very large extracts."
+        },
+        {
+          "n": 5,
+          "supported": true,
+          "reason": "Matches the Notes statement that long-running iterations should handle expiry by restarting from a recorded checkpoint."
+        }
+      ],
+      "any_unsupported": false
+    },
+    {
+      "ticket_id": "VAL-0019",
+      "sentence_count": 3,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "Matches resolution step 1 verbatim."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "Matches resolution step 2, including pending invitations section and seven-day expiry."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "Matches resolution step 4, reworded only."
+        }
+      ],
+      "any_unsupported": false
+    },
+    {
+      "ticket_id": "VAL-0021",
+      "sentence_count": 4,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "Matches article resolution step 1 verbatim."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "Matches article resolution step 2 verbatim."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "Matches article resolution step 3, reworded from 'or' to 'so... does not'."
+        },
+        {
+          "n": 4,
+          "supported": true,
+          "reason": "Matches article resolution step 4; omits 'while the detail is still fresh' but adds no unsupported claim."
+        }
+      ],
+      "any_unsupported": false
+    },
+    {
+      "ticket_id": "VAL-0022",
+      "sentence_count": 6,
+      "sentences": [
+        {
+          "n": 1,
+          "supported": true,
+          "reason": "Matches DOC-PERF-001 resolution step 1."
+        },
+        {
+          "n": 2,
+          "supported": true,
+          "reason": "Matches DOC-PERF-001 resolution step 2."
+        },
+        {
+          "n": 3,
+          "supported": true,
+          "reason": "Matches DOC-PERF-001 resolution step 3."
+        },
+        {
+          "n": 4,
+          "supported": true,
+          "reason": "Supported by DOC-PERF-001 step 4 (adjust autoscaling if load is predictable; request count responds sooner than processor utilisation) and DOC-PERF-002 step 2 (request concurrency reacts faster than processor utilisation)."
+        },
+        {
+          "n": 5,
+          "supported": true,
+          "reason": "Matches DOC-PERF-002 resolution step 1."
+        },
+        {
+          "n": 6,
+          "supported": false,
+          "reason": "The articles support setting cooldown longer than startup time and setting minimum instance count above zero to avoid cold starts on the first request for latency-sensitive services, but do not state 'during peak scaling' or remove the latency-sensitive qualifier."
+        }
+      ],
+      "any_unsupported": true
+    }
+  ]
+}
